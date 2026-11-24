@@ -1,0 +1,526 @@
+/* =====================================================================
+   Estilos de las pantallas nuevas: validación de formularios, maestro/detalle,
+   galería de fotos, matriz de permisos, personalización del Dashboard, etc.
+   Usan las mismas variables de color del diseño de Figma (styles.css).
+   ===================================================================== */
+
+/* ---------- Formularios: errores, ayudas, selects y áreas de texto ---------- */
+.field-error {
+  font-style: normal;
+  font-weight: 600;
+  font-size: 10px;
+  color: var(--danger);
+}
+.field-help {
+  font-weight: 400;
+  font-size: 10px;
+  color: var(--muted);
+}
+label.has-error input,
+label.has-error select,
+label.has-error textarea {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px rgba(220, 75, 94, 0.1);
+}
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+.form-block label,
+.auth-form label,
+.account-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 700;
+}
+.form-block select,
+.auth-form select,
+.account-form select,
+.modal select,
+.modal-body select {
+  width: 100%;
+  height: 44px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  outline: 0;
+  color: var(--text);
+  background: var(--bg);
+  font-size: 11px;
+}
+.account-form input,
+.account-form select {
+  width: 100%;
+  height: 44px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  outline: 0;
+  color: var(--text);
+  background: var(--bg);
+  font-size: 11px;
+}
+.form-block select:focus,
+.auth-form select:focus,
+.modal select:focus,
+.modal input:focus,
+.account-form input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(36, 107, 253, 0.1);
+}
+textarea {
+  height: auto;
+  min-height: 78px;
+  padding: 11px 13px;
+  resize: vertical;
+}
+.form-actions {
+  margin-top: 22px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.password-rules {
+  display: block;
+  margin: -4px 0 14px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.auth-form form > label,
+.auth-form form > .form-grid {
+  margin-bottom: 14px;
+}
+.inline-link {
+  margin-left: 8px;
+  border: 0;
+  padding: 0;
+  color: var(--blue);
+  background: transparent;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.muted {
+  color: var(--muted);
+  font-size: 11px;
+}
+.toast-error {
+  background: var(--danger);
+}
+/* ---------- Modal ancho (formularios maestro/detalle) ---------- */
+.modal-backdrop {
+  overflow-y: auto;
+}
+.modal {
+  max-height: 94vh;
+  display: flex;
+  flex-direction: column;
+}
+.modal-body {
+  overflow-y: auto;
+}
+.modal-wide {
+  width: min(1000px, 100%);
+}
+.subtitulo {
+  margin: 22px 0 10px;
+  font-size: 13px;
+}
+
+/* ---------- Detalle de solo lectura ---------- */
+.detalle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px 18px;
+  margin-bottom: 16px;
+}
+.detalle-grid div {
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface-2);
+}
+.detalle-grid span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.detalle-grid strong {
+  font-size: 12px;
+  word-break: break-word;
+}
+
+/* ---------- Maestro / detalle ---------- */
+.detalle-editor {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.detalle-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.detalle-editor-head h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.md-table {
+  display: grid;
+  gap: 8px;
+  overflow-x: auto;
+}
+.md-row {
+  display: grid;
+  grid-template-columns: minmax(200px, 2.6fr) 0.7fr 1.1fr 0.6fr 1.1fr 38px;
+  align-items: start;
+  gap: 8px;
+  min-width: 720px;
+}
+.md-row > label {
+  gap: 4px;
+}
+.md-row input,
+.md-row select {
+  width: 100%;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  outline: 0;
+  color: var(--text);
+  background: var(--bg);
+  font-size: 11px;
+}
+.md-row input[readonly] {
+  opacity: 0.75;
+}
+.md-row > strong {
+  height: 38px;
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+}
+.md-head {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.md-remove {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--danger);
+  background: transparent;
+}
+.md-remove:hover {
+  background: rgba(220, 75, 94, 0.1);
+}
+.md-warning {
+  grid-column: 1 / -1;
+}
+.md-empty {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.md-table.solo-lectura .md-row {
+  grid-template-columns: minmax(200px, 2.6fr) 0.7fr 1.1fr 0.6fr 1.1fr;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+}
+.md-totales {
+  margin: 16px 0 0 auto;
+  width: min(300px, 100%);
+  display: grid;
+  gap: 8px;
+}
+.md-totales div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
+.md-totales strong {
+  color: var(--text);
+}
+.md-totales .md-total {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  color: var(--text);
+  font-weight: 800;
+}
+
+/* ---------- Galería de fotos del producto ---------- */
+.subir-fotos {
+  height: 64px;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  justify-content: center;
+  gap: 10px !important;
+  border: 1.5px dashed var(--blue);
+  border-radius: 12px;
+  color: var(--blue) !important;
+  cursor: pointer;
+}
+.subir-fotos input {
+  display: none;
+}
+.galeria-admin {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.galeria-admin figure {
+  position: relative;
+  width: 120px;
+  height: 100px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.galeria-admin img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.galeria-admin button {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: white;
+  background: rgba(220, 75, 94, 0.92);
+}
+.galeria-admin .nueva small {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  color: white;
+  background: var(--blue);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+/* ---------- Matriz de permisos ---------- */
+.matriz-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.matriz {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.matriz th,
+.matriz td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+.matriz th:first-child,
+.matriz td:first-child {
+  text-align: left;
+  padding-left: 14px;
+}
+.matriz th {
+  color: var(--muted);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--surface-2);
+}
+.matriz input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  cursor: pointer;
+  accent-color: var(--blue);
+}
+.no-aplica {
+  color: var(--muted);
+  opacity: 0.5;
+}
+.demo-panel {
+  margin-top: 18px;
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.demo-panel p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* ---------- Historial del cliente ---------- */
+.stat-row {
+  margin: 18px 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.stat {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.stat span {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+}
+.stat strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 19px;
+}
+
+/* ---------- Dashboard ---------- */
+.personalizar {
+  position: relative;
+}
+.personalizar-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 30;
+  width: 270px;
+  padding: 14px;
+  display: grid;
+  gap: 9px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.personalizar-menu strong {
+  font-size: 12px;
+}
+.personalizar-menu label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.margin-meter {
+  position: relative;
+  height: 22px;
+  min-width: 110px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--surface-2);
+}
+.margin-meter i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, var(--violet), var(--blue));
+  opacity: 0.35;
+}
+.margin-meter span {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+}
+.dashboard-empty {
+  padding: 14px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.dashboard-role-note {
+  margin-top: 12px;
+}
+.dashboard-page .admin-heading {
+  align-items: flex-end;
+}
+
+/* Gráfico de pagos: alineación corregida (textos legibles y columnas fijas) */
+.dashboard-payment-layout {
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 22px;
+  align-items: center;
+}
+.dashboard-donut {
+  width: 150px;
+  height: 150px;
+  padding: 20px;
+  justify-self: center;
+}
+.dashboard-donut strong {
+  font-size: 12px;
+}
+.dashboard-donut span {
+  margin-top: 4px;
+  font-size: 10px;
+}
+.dashboard-payment-list > div {
+  grid-template-columns: minmax(0, 1.5fr) 22px minmax(78px, auto) 50px;
+  gap: 8px;
+  font-size: 11px;
+}
+.dashboard-payment-list b,
+.dashboard-payment-list small,
+.dashboard-payment-list strong {
+  text-align: right;
+  white-space: nowrap;
+}
+.dashboard-payment-list span {
+  min-width: 0;
+}
+.dashboard-payment-list i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+}
+
+@media (max-width: 760px) {
+  .stat-row {
+    grid-template-columns: 1fr;
+  }
+  .dashboard-payment-layout {
+    grid-template-columns: 1fr;
+  }
+  .demo-panel {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

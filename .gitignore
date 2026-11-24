@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.local
+nexacore-api/uploads/*
+!nexacore-api/uploads/.gitkeep
+.claude/
