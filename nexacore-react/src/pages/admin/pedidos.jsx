@@ -2,9 +2,10 @@
 // El pedido cubre la compra en línea Y la venta en mostrador: una "venta" es un pedido en estado
 // En proceso o Entregado. Por eso NO existe un módulo de Ventas separado.
 // Al registrar se RESTA la existencia; al cancelar se devuelve.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Modal, Button, Seleccion, Entrada, BarraHerramientas, EncabezadoAdmin, BotonAccion, PieTabla, SinResultados, usePaginacion, Detalle, StatusBadge, ProgressLine, Icon, money, fecha, useAviso } from '../../components/ui'
 import { guardarPedido, cambiarEstadoPedido, asignarResponsablePedido, transicionesPedido, lineasPedido, totalPedido, codigoPedido, estadoPedidoDe, productoDe, clienteDe, nombreCompleto, buscarPorId, METODOS_PAGO, ESTADOS_PEDIDO, IVA_POR_DEFECTO } from '../../lib/db.js'
+import { apiBlobRequest } from '../../lib/api.js'
 import { requerido, soloErrores } from '../../lib/validators.js'
 import { useAdmin, EditorLineas, validarLineas } from './comunes.jsx'
 
@@ -33,7 +34,7 @@ export function Pedidos() {
         </BarraHerramientas>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>N° pedido</th><th>Cliente</th><th>Fecha</th><th>Responsable</th><th>Método de pago</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <thead><tr><th>N° pedido</th><th>Cliente</th><th>Fecha</th><th>Responsable</th><th>Método de pago</th><th>Total</th><th>Estado</th><th>Comprobante</th><th>Acciones</th></tr></thead>
             <tbody>
               {pag.visibles.map((p) => {
                 const resp = buscarPorId(s.usuario, 'id_usuario', p.id_usuario)
@@ -42,6 +43,7 @@ export function Pedidos() {
                     <td><strong>{codigoPedido(p.id_pedido)}</strong></td><td>{clienteNombre(p)}</td><td>{fecha(p.fecha_pedido)}</td>
                     <td>{resp ? `${resp.primer_nombre} ${resp.primer_apellido}` : <em className="muted">Sin asignar</em>}</td><td>{p.metodo_pago}</td>
                     <td><strong>{money(totalPedido(s, p.id_pedido).total)}</strong></td><td><StatusBadge label={estadoPedidoDe(s, p.id_estado_pedido).nombre_estado} /></td>
+                    <td><span className={`receipt-status ${p.comprobante_pago ? 'uploaded' : ''}`}>{p.comprobante_pago ? 'Adjunto' : 'Pendiente'}</span></td>
                     <td className="table-actions">
                       <BotonAccion titulo="Ver detalle" icono="eye" onClick={() => setModal({ tipo: 'ver', id: p.id_pedido })} />
                       {can('Pedidos', 'Editar') && p.id_estado_pedido === 1 && <BotonAccion titulo="Editar" icono="edit" onClick={() => setModal({ tipo: 'form', id: p.id_pedido })} />}
@@ -50,7 +52,7 @@ export function Pedidos() {
                   </tr>
                 )
               })}
-              {!filas.length && <tr><td colSpan={8}><SinResultados /></td></tr>}
+              {!filas.length && <tr><td colSpan={9}><SinResultados /></td></tr>}
             </tbody>
           </table>
         </div>
@@ -64,14 +66,31 @@ export function Pedidos() {
 }
 
 export function DetallePedido({ s, id, onClose }) {
+  const avisar = useAviso()
   const p = buscarPorId(s.pedido, 'id_pedido', id)
   const estado = estadoPedidoDe(s, p.id_estado_pedido).nombre_estado
   const cliente = clienteDe(s, p.id_cliente)
   const resp = buscarPorId(s.usuario, 'id_usuario', p.id_usuario)
   const t = totalPedido(s, id)
   const devs = s.detalle_devolucion.filter((d) => d.id_pedido === id)
+  const [comprobante, setComprobante] = useState(null)
+  const [cargandoComprobante, setCargandoComprobante] = useState(false)
+  useEffect(() => () => {
+    if (comprobante?.url) URL.revokeObjectURL(comprobante.url)
+  }, [comprobante])
+  const verComprobante = async () => {
+    setCargandoComprobante(true)
+    try {
+      const archivo = await apiBlobRequest(`/pedidos/${id}/comprobante`)
+      setComprobante({ url: URL.createObjectURL(archivo), tipo: archivo.type })
+    } catch (error) {
+      avisar(error.message, 'error')
+    } finally {
+      setCargandoComprobante(false)
+    }
+  }
   return (
-    <Modal title={`Pedido ${codigoPedido(id)}`} ancho="ancho" onClose={onClose} acciones={<Button kind="ghost" onClick={onClose}>Cerrar</Button>}>
+    <Modal title={`Pedido ${codigoPedido(id)}`} detalle icono="truck" descripcion="Resumen del pedido, su estado y los productos asociados." ancho="ancho" onClose={onClose} acciones={<Button kind="ghost" onClick={onClose}>Cerrar</Button>}>
       <Detalle filas={[['Cliente', nombreCompleto(cliente)], ['Documento', `${cliente.tipo_documento} ${cliente.documento}`], ['Fecha del pedido', fecha(p.fecha_pedido)], ['Fecha de entrega', p.fecha_entrega ? fecha(p.fecha_entrega) : 'Sin entregar'],
         ['Dirección de envío', p.direccion_envio], ['Método de pago', p.metodo_pago], ['Responsable', resp ? nombreCompleto(resp) : 'Sin asignar'], ['Estado', estado]]} />
       {estado === 'Cancelado' ? <div className="status-alert status-alert-danger"><Icon name="close" /><span><strong>Pedido cancelado</strong></span></div> : <ProgressLine actual={estado} />}
@@ -80,6 +99,19 @@ export function DetallePedido({ s, id, onClose }) {
         {lineasPedido(s, id).map((l) => <div className="md-row" key={l.id_producto}><span>{productoDe(s, l.id_producto)?.nombre}</span><span>{l.cantidad}</span><span>{money(l.precio_unitario)}</span><span>{l.iva_producto}</span><strong>{money(l.cantidad * l.precio_unitario)}</strong></div>)}
       </div>
       <div className="md-totales"><div><span>Subtotal</span><strong>{money(t.subtotal)}</strong></div><div><span>IVA</span><strong>{money(t.iva)}</strong></div><div className="md-total"><span>Total</span><strong>{money(t.total)}</strong></div></div>
+      <section className="pedido-comprobante">
+        <div className="pedido-comprobante-head">
+          <div><Icon name="receipt" size={20} /><span><strong>Comprobante de pago</strong><small>{p.comprobante_pago ? 'Adjunto por el cliente' : 'El cliente aún no ha adjuntado un archivo'}</small></span></div>
+          {p.comprobante_pago && <Button kind="secondary" disabled={cargandoComprobante} onClick={verComprobante}>{cargandoComprobante ? 'Cargando…' : comprobante ? 'Actualizar vista' : 'Ver comprobante'}</Button>}
+        </div>
+        {comprobante && (
+          <div className="pedido-comprobante-preview">
+            {comprobante.tipo === 'application/pdf'
+              ? <iframe title="Comprobante de pago" src={comprobante.url} />
+              : <img src={comprobante.url} alt="Comprobante de pago" />}
+          </div>
+        )}
+      </section>
       {devs.length > 0 && (
         <div className="return-list"><h3>Devoluciones del pedido</h3>
           {devs.map((d) => <article key={d.id_detalle_devolucion}><div><strong>{productoDe(s, d.id_producto)?.nombre}</strong><span>{fecha(d.fecha_devolucion)} · {d.motivo} · Cantidad: {d.cantidad}</span></div><StatusBadge label={d.estado} /></article>)}

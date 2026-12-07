@@ -176,6 +176,9 @@ if (demo) {
     ['7701020011', 'Batería externa 20.000 mAh', 'Energía', 189900, 125000, 6, 30, 9, 'Bateria_externa_20000_mAh.png', 'Power bank de alta capacidad con dos puertos de salida.'],
     ['7701020012', 'Cargador inalámbrico 15W', 'Cargadores', 69900, 40000, 10, 40, 0, 'Cargador_inalambrico_15W.png', 'Base de carga inalámbrica Qi de 15W.'],
     ['7701020013', 'Hub USB-C 6 en 1', 'Periféricos', 139900, 90000, 8, 30, 7, 'Hub USB-C 6 en 1.jpeg', 'Hub con HDMI 4K, USB 3.0 y lector de tarjetas.'],
+    ['7701020014', 'Batería externa portátil', 'Energía', 99900, 60000, 5, 30, 0, 'Bateria_externa_portatil.png', 'Batería externa portátil compacta para cargar dispositivos móviles.'],
+    ['7701020015', 'Audífonos de diadema inalámbricos', 'Audio', 149900, 95000, 5, 30, 0, 'Audifonos_de_diademas_inalambricos.png', 'Audífonos inalámbricos tipo diadema con micrófono integrado.'],
+    ['7701020016', 'Audífonos inalámbricos TWS', 'Audio', 99900, 58000, 5, 30, 0, 'Audifonos_inalambricos_TWS.png', 'Audífonos true wireless con estuche de carga.'],
   ]
 
   const unidades = new Map()

@@ -227,6 +227,7 @@ const normalizarNombreImagen = (valor = '') => valor
   .normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
 const MAPEO_IMAGENES_PRODUCTO = [
   ['audifonosinalambricosnexacorepro', 'Audifonos_inalambricos_NexaCore_Pro.png'],
+  ['audifonosdediadema', 'Audifonos_de_diademas_inalambricos.png'],
   ['cargadorrapido', 'Cargador_de_pared_USB_C_con_cable_USB_C.png'],
   ['bateriaexterna10000', 'Bateria_externa_10000_mAh.png'],
   ['mouseinalambricoergonomico', 'Mouse_inalambrico_ergonomico.png'],
@@ -380,6 +381,13 @@ export const guardarPedido = (datos) =>
       await apiRequest(`/pedidos/${pedido.id_pedido}/estado`, { method: 'PATCH', body: { id_estado_pedido: e } })
     }
     return pedido.id_pedido
+  })
+export const subirComprobantePedido = (id, archivo) =>
+  operacion(async () => {
+    const form = new FormData()
+    form.append('comprobante', archivo, archivo.name)
+    const r = await apiRequest(`/tienda/mis-pedidos/${id}/comprobante`, { method: 'POST', body: form })
+    return r.comprobante_pago
   })
 export const cambiarEstadoPedido = (id, nuevoEstado) =>
   operacion(() => apiRequest(`/pedidos/${id}/estado`, { method: 'PATCH', body: { id_estado_pedido: nuevoEstado } }))

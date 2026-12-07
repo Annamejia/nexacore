@@ -47,7 +47,7 @@ export function Proveedores() {
       </section>
       {(modal?.tipo === 'crear' || modal?.tipo === 'editar') && <FormularioProveedor fila={modal.fila} onClose={() => setModal(null)} avisar={avisar} />}
       {modal?.tipo === 'ver' && (
-        <Modal title="Detalle del proveedor" ancho="ancho" onClose={() => setModal(null)} acciones={<Button kind="ghost" onClick={() => setModal(null)}>Cerrar</Button>}>
+        <Modal title="Detalle del proveedor" detalle icono="building" descripcion="Información general del proveedor registrado en el sistema." ancho="ancho" onClose={() => setModal(null)} acciones={<Button kind="ghost" onClick={() => setModal(null)}>Cerrar</Button>}>
           <Detalle filas={[['Razón social', modal.fila.razon_social], ['Tipo de persona', modal.fila.tipo_persona], ['Tipo de documento', modal.fila.tipo_documento], ['Número de documento', modal.fila.numero_documento], ['Teléfono', modal.fila.telefono], ['Correo', modal.fila.correo], ['Departamento', modal.fila.departamento], ['Municipio', modal.fila.municipio], ['Dirección', modal.fila.direccion], ['Estado', modal.fila.estado]]} />
         </Modal>
       )}

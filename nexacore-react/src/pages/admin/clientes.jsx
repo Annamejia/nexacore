@@ -48,7 +48,7 @@ export function Clientes({ go }) {
       </section>
       {modal?.tipo === 'form' && <FormularioCliente fila={modal.fila} onClose={() => setModal(null)} avisar={avisar} />}
       {modal?.tipo === 'ver' && (
-        <Modal title="Detalle del cliente" ancho="ancho" onClose={() => setModal(null)} acciones={<Button kind="ghost" onClick={() => setModal(null)}>Cerrar</Button>}>
+        <Modal title="Detalle del cliente" detalle icono="user" descripcion="Información general del cliente registrado en el sistema." ancho="ancho" onClose={() => setModal(null)} acciones={<Button kind="ghost" onClick={() => setModal(null)}>Cerrar</Button>}>
           <Detalle filas={[['Tipo de documento', modal.fila.tipo_documento], ['Documento', modal.fila.documento], ['Primer nombre', modal.fila.primer_nombre], ['Segundo nombre', modal.fila.segundo_nombre], ['Primer apellido', modal.fila.primer_apellido], ['Segundo apellido', modal.fila.segundo_apellido], ['Correo', modal.fila.correo], ['Teléfono', modal.fila.telefono], ['Departamento', modal.fila.departamento], ['Municipio', modal.fila.municipio], ['Dirección', modal.fila.direccion], ['Estado', modal.fila.estado]]} />
         </Modal>
       )}

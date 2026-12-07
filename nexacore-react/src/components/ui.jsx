@@ -199,7 +199,7 @@ export function FormBlock({ title, subtitle, children }) {
 }
 
 // ---------- Modal ----------
-export function Modal({ title, children, onClose, ancho, acciones }) {
+export function Modal({ title, children, onClose, ancho, acciones, detalle = false, icono = 'info', descripcion }) {
   useEffect(() => {
     const tecla = (e) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', tecla)
@@ -207,15 +207,23 @@ export function Modal({ title, children, onClose, ancho, acciones }) {
   }, [onClose])
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
-      <div className={`modal ${ancho === 'ancho' ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <h2>{title}</h2>
+      <div className={`modal ${ancho === 'ancho' ? 'modal-wide' : ''} ${detalle ? 'modal-detail' : ''}`} role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}>
+        <div className={`modal-head ${detalle ? 'modal-detail-head' : ''}`}>
+          {detalle && <div className="modal-detail-icon"><Icon name={icono} size={26} /></div>}
+          <div className="modal-title-copy">
+            <h2>{title}</h2>
+            {detalle && <p>{descripcion || 'Información general registrada en el sistema.'}</p>}
+          </div>
           <button onClick={onClose} aria-label="Cerrar">
             <Icon name="close" />
           </button>
         </div>
         <div className="modal-body">{children}</div>
-        {acciones && <div className="modal-actions">{acciones}</div>}
+        {(acciones || detalle) && (
+          <div className="modal-actions">
+            {detalle ? <Button onClick={onClose}><Icon name="close" size={15} /> Cerrar</Button> : acciones}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -327,11 +335,48 @@ export function Detalle({ filas }) {
   return (
     <div className="detalle-grid">
       {filas.map(([rotulo, valor]) => (
-        <div key={rotulo}>
-          <span>{rotulo}</span>
-          <strong>{valor === '' || valor === null || valor === undefined ? '—' : valor}</strong>
+        <div className={['Descripción', 'Dirección', 'Dirección de envío', 'Motivo'].includes(rotulo) ? 'detalle-wide' : ''} key={rotulo}>
+          <div className="detalle-item-icon"><Icon name={iconoDetalle(rotulo)} size={18} /></div>
+          <div className="detalle-item-copy">
+            <span>{rotulo}</span>
+            {esEstadoDetalle(rotulo)
+              ? <strong className={`detalle-badge ${tonoDetalle(rotulo, valor)}`}>{valor === '' || valor === null || valor === undefined ? '—' : valor}</strong>
+              : <strong>{valor === '' || valor === null || valor === undefined ? '—' : valor}</strong>}
+          </div>
         </div>
       ))}
     </div>
   )
+}
+
+function iconoDetalle(rotulo) {
+  const texto = rotulo.toLowerCase()
+  if (texto.includes('teléfono')) return 'phone'
+  if (texto.includes('correo')) return 'mail'
+  if (texto.includes('municipio') || texto.includes('departamento') || texto.includes('dirección')) return 'building'
+  if (texto.includes('fecha')) return 'history'
+  if (texto.includes('precio') || texto.includes('monto') || texto.includes('total')) return 'cart'
+  if (texto.includes('stock') || texto.includes('existencia') || texto.includes('cantidad')) return 'box'
+  if (texto.includes('categoría')) return 'tag'
+  if (texto.includes('producto')) return 'box'
+  if (texto.includes('descripción') || texto.includes('motivo')) return 'receipt'
+  if (texto.includes('documento') || texto === 'id') return 'receipt'
+  if (texto.includes('rol') || texto.includes('permiso')) return 'gear'
+  if (texto.includes('estado')) return 'check'
+  if (texto.includes('método')) return 'cart'
+  return 'user'
+}
+
+function esEstadoDetalle(rotulo) {
+  return rotulo === 'Estado' || rotulo === 'Nivel de stock'
+}
+
+function tonoDetalle(rotulo, valor) {
+  const texto = String(valor || '').toLowerCase()
+  if (texto.includes('inactivo') || texto.includes('cancel') || texto.includes('rechaz') || texto.includes('agotado')) return 'danger'
+  if (texto.includes('pendiente') || texto.includes('bajo')) return 'warning'
+  if (texto.includes('proceso')) return 'info'
+  if (rotulo === 'Nivel de stock') return 'neutral'
+  if (texto.includes('normal') || texto.includes('activo') || texto.includes('entregado') || texto.includes('finalizada')) return 'success'
+  return 'neutral'
 }
