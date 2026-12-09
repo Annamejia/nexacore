@@ -41,7 +41,9 @@ Las crea `npm run setup` (o `npm run seed:demo`) en la API:
 |---|---|---|
 | Cliente | `cliente@nexacore.co` | `Cliente2026*` |
 | Vendedor | `carlos@nexacore.co` | `Vendedor2026*` |
-| Administrador | `admin@nexacore.co` | `Admin2026*` |
+| Administrador | `admin@nexacore.co` | `Admin2026*` (en local, si `.env` no define `ADMIN_PASSWORD`) |
+
+En **Render** la contraseña del Administrador es el valor de `ADMIN_PASSWORD` del servicio (*Environment*), definido al crear el Blueprint.
 
 En la pantalla de ingreso se elige el perfil (**Cliente / Vendedor / Administrador**). Cualquiera puede **registrarse**:
 

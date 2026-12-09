@@ -8,7 +8,12 @@ App Android de uso exclusivo del **administrador**: productos e inventario, comp
 - El plan gratuito de Render "duerme" el servidor: el primer ingreso puede tardar cerca de un minuto.
 - Tras iniciar sesión la app lee las tablas con `GET /api/estado` y cada 5 s revisa cambios (RNF-016). Cada acción llama al endpoint REST de la API y vuelve a cargar los datos.
 
-**Acceso:** `admin@nexacore.co` / `Admin2026*`. Las cuentas que no son Administrador no pueden entrar, por ejemplo `carlos@nexacore.co` con rol Vendedor.
+**Acceso:** usuario `admin@nexacore.co`.
+- En **Render**, la contraseña es la de la variable `ADMIN_PASSWORD` del servicio (*Environment*). Se fijó al crear el Blueprint y no está en el repositorio.
+- En una instalación local es `ADMIN_PASSWORD` del `.env` de la API, o `Admin2026*` si no se definió.
+- Si no se conoce, usa *¿Olvidaste tu contraseña?*. Sin SMTP configurado, el código aparece en *Logs* de Render.
+
+Las cuentas que no son Administrador no pueden entrar, por ejemplo `carlos@nexacore.co` con rol Vendedor.
 
 ## Generar el APK (Windows)
 Gradle no compila en rutas con tildes o espacios, como `C:\Users\Edwin Garzón G\...`, así que se compila desde una copia en `C:\dev`:
