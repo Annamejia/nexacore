@@ -5,6 +5,11 @@ plugins {
 }
 
 android {
+    // El lint de AGP 9.3 se cae al analizar el registro de plugins generado por Flutter.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
     namespace = "com.example.nexacore_movil"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
