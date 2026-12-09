@@ -16,7 +16,7 @@ App Android de uso exclusivo del **administrador**: productos e inventario, comp
 Las cuentas que no son Administrador no pueden entrar, por ejemplo `carlos@nexacore.co` con rol Vendedor.
 
 ## Generar el APK (Windows)
-Gradle no compila en rutas con tildes o espacios, como `C:\Users\Edwin Garzón G\...`, así que se compila desde una copia en `C:\dev`:
+Gradle no compila en rutas con tildes o espacios, como `C:\Users\Nombre Apellido\...`, así que se compila desde una copia en `C:\dev`:
 ```powershell
 robocopy . C:\dev\nexacore-movil-build /MIR /XD build .dart_tool windows linux macos web .idea
 cd C:\dev\nexacore-movil-build
