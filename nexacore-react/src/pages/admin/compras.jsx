@@ -26,7 +26,7 @@ export function Compras() {
       <EncabezadoAdmin etiqueta="ABASTECIMIENTO" titulo="Compras" descripcion="Registra la mercancía comprada a los proveedores. Cada compra suma existencias." accion={can('Compras', 'Registrar') ? 'Registrar compra' : null} onAccion={() => setModal({ tipo: 'form' })} />
       <section className="panel listing-panel">
         <BarraHerramientas busqueda={busqueda} setBusqueda={setBusqueda} placeholder="Buscar por número de compra o proveedor...">
-          <select value={estado} onChange={(e) => setEstado(e.target.value)} aria-label="Estado"><option value="">Todos los estados</option><option>Registrada</option><option>Anulada</option></select>
+          <select value={estado} onChange={(e) => setEstado(e.target.value)} aria-label="Estado"><option value="">Todos los estados</option><option>Registrada</option><option>Pendiente</option><option>En tránsito</option><option>Recibida</option><option>Anulada</option></select>
           <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} aria-label="Desde" />
           <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} aria-label="Hasta" />
         </BarraHerramientas>
@@ -43,7 +43,7 @@ export function Compras() {
                     <td className="table-actions">
                       <BotonAccion titulo="Ver detalle" icono="eye" onClick={() => setModal({ tipo: 'ver', id: c.id_compra })} />
                       {can('Compras', 'Editar') && c.estado === 'Registrada' && <BotonAccion titulo="Editar" icono="edit" onClick={() => setModal({ tipo: 'form', id: c.id_compra })} />}
-                      {can('Compras', 'Anular') && c.estado === 'Registrada' && <BotonAccion titulo="Anular compra" icono="close" peligro onClick={() => setModal({ tipo: 'anular', id: c.id_compra })} />}
+                      {can('Compras', 'Anular') && ['Registrada', 'Pendiente', 'En tránsito'].includes(c.estado) && <BotonAccion titulo="Anular compra" icono="close" peligro onClick={() => setModal({ tipo: 'anular', id: c.id_compra })} />}
                     </td>
                   </tr>
                 )

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import cors from 'cors'
 import express from 'express'
 import { config } from './config.js'
+import { leerArchivo } from './comprobantes.js'
 import { pool } from './db.js'
 import { errorHandler, wrap } from './util.js'
 import { router as auth } from './routes/auth.js'
@@ -19,6 +20,12 @@ app.disable('x-powered-by')
 app.use(cors({ origin: config.corsOrigin.split(',').map((o) => o.trim()), credentials: true }))
 app.use(express.json({ limit: '1mb' }))
 app.use('/uploads', express.static(path.resolve(config.uploadDir), { maxAge: '7d' }))
+// Si el archivo ya no está en disco (Render lo borra al reiniciar), se sirve la copia pública de la base.
+app.get('/uploads/:nombre', wrap(async (req, res) => {
+  const archivo = await leerArchivo(req.params.nombre, { soloPublico: true })
+  if (!archivo) return res.status(404).json({ error: 'Archivo no encontrado.' })
+  res.set({ 'Content-Type': archivo.tipo, 'Cache-Control': 'public, max-age=604800' }).send(archivo.contenido)
+}))
 
 app.get('/api/health', wrap(async (_req, res) => {
   await pool.query('SELECT 1')

@@ -1,9 +1,10 @@
 // Compras y Pedidos (maestro/detalle) y Devoluciones. El stock lo mueven los servicios en una transacción.
 import { Router } from 'express'
 import { requireCan } from '../auth.js'
+import { cargarComprobante, guardarComprobantePedido, leerComprobantePedido, responderComprobante } from '../comprobantes.js'
 import { one, query, tx } from '../db.js'
 import { COMPRA_SELECT, DEVOLUCION_SELECT, compraCompleta, PEDIDO_SELECT, pedidoCompleto } from '../queries.js'
-import { ESTADOS_DEVOLUCION } from '../permissions.js'
+import { ESTADOS_DEVOLUCION, ORIGENES_PEDIDO } from '../permissions.js'
 import * as svc from '../services.js'
 import { bad, notFound, num, wrap } from '../util.js'
 
@@ -51,8 +52,21 @@ router.put('/compras/:id', requireCan(['Compras', 'Editar']), wrap(async (req, r
   res.json(await compraCompleta(req.params.id))
 }))
 
+// Body opcional: { motivo }
 router.post('/compras/:id/anular', requireCan(['Compras', 'Anular']), wrap(async (req, res) => {
-  await tx((conn) => svc.anularCompra(conn, Number(req.params.id)))
+  await tx((conn) => svc.anularCompra(conn, Number(req.params.id), req.body?.motivo))
+  res.json(await compraCompleta(req.params.id))
+}))
+
+// Body: { estado: 'En tránsito' }
+router.patch('/compras/:id/estado', requireCan(['Compras', 'Editar']), wrap(async (req, res) => {
+  await tx((conn) => svc.cambiarEstadoCompra(conn, Number(req.params.id), req.body?.estado))
+  res.json(await compraCompleta(req.params.id))
+}))
+
+// Recepción de mercancía. Body: { items: [{ id_producto, cantidad_recibida }], novedad }
+router.post('/compras/:id/recepcion', requireCan(['Compras', 'Editar'], ['Compras', 'Crear']), wrap(async (req, res) => {
+  await tx((conn) => svc.recepcionarCompra(conn, Number(req.params.id), req.body ?? {}))
   res.json(await compraCompleta(req.params.id))
 }))
 
@@ -89,12 +103,18 @@ router.get('/pedidos/:id', requireCan(['Pedidos', 'Consultar']), wrap(async (req
   res.json(await pedidoCompleto(req.params.id))
 }))
 
+router.get('/pedidos/:id/comprobante', requireCan(['Pedidos', 'Consultar'], ['Clientes', 'Historial de compras']), wrap(async (req, res) => {
+  const comprobante = await leerComprobantePedido(req.params.id)
+  responderComprobante(res, comprobante, req.params.id)
+}))
+
 // Body: { id_cliente, direccion_envio, metodo_pago, items: [{ id_producto, cantidad }] }
 // El precio sale de Producto.precio_venta. Una venta en mostrador = pedido con método "Efectivo".
 // id_usuario (opcional) = responsable; si no llega, queda quien registra el pedido.
 router.post('/pedidos', requireCan(['Pedidos', 'Crear']), wrap(async (req, res) => {
   const responsable = await responsableValido(req.body.id_usuario, req.auth.id)
-  const id = await tx((conn) => svc.crearPedido(conn, { ...req.body, id_cliente: num(req.body.id_cliente), id_usuario: responsable }))
+  const origen = ORIGENES_PEDIDO.includes(req.body.origen) && req.body.origen !== 'Tienda virtual' ? req.body.origen : 'Panel web'
+  const id = await tx((conn) => svc.crearPedido(conn, { ...req.body, id_cliente: num(req.body.id_cliente), id_usuario: responsable, origen }))
   res.status(201).json(await pedidoCompleto(id))
 }))
 
@@ -120,12 +140,20 @@ router.put('/pedidos/:id', requireCan(['Pedidos', 'Editar']), wrap(async (req, r
   res.json(await pedidoCompleto(req.params.id))
 }))
 
-// Body: { id_estado_pedido }  (2 En proceso, 3 Entregado, 4 Cancelado → cancelar devuelve el stock)
+// Body: { id_estado_pedido, motivo }  (5 Aprobada, 2 En proceso, 3 Entregado, 4 Cancelado → cancelar devuelve el stock)
 router.patch('/pedidos/:id/estado', requireCan(['Pedidos', 'Cambiar estado']), wrap(async (req, res) => {
   const nuevo = num(req.body.id_estado_pedido)
   if (!Number.isInteger(nuevo)) throw bad('Indica el nuevo estado del pedido.')
-  await tx((conn) => svc.cambiarEstadoPedido(conn, Number(req.params.id), nuevo))
+  await tx((conn) => svc.cambiarEstadoPedido(conn, Number(req.params.id), nuevo, { motivo: req.body.motivo }))
   res.json(await pedidoCompleto(req.params.id))
+}))
+
+// El personal adjunta el comprobante de pago (multipart, campo "comprobante": PDF, JPG o PNG de máximo 5 MB).
+router.post('/pedidos/:id/comprobante', requireCan(['Pedidos', 'Crear'], ['Pedidos', 'Editar'], ['Pedidos', 'Cambiar estado']), cargarComprobante, wrap(async (req, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) throw bad('Identificador no válido.')
+  const comprobante = await guardarComprobantePedido(id, null, req.file)
+  res.status(201).json({ comprobante_pago: comprobante })
 }))
 
 /* ------------------------------- Devoluciones ------------------------------- */

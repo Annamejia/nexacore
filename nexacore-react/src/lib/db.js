@@ -20,6 +20,7 @@ export const ESTADOS_PEDIDO = [
   { id_estado_pedido: 2, nombre_estado: 'En proceso', descripcion: 'Pedido en preparación o despacho' },
   { id_estado_pedido: 3, nombre_estado: 'Entregado', descripcion: 'Pedido entregado al cliente' },
   { id_estado_pedido: 4, nombre_estado: 'Cancelado', descripcion: 'Pedido cancelado' },
+  { id_estado_pedido: 5, nombre_estado: 'Aprobada', descripcion: 'Pago verificado; pedido aprobado para alistar' },
 ]
 export const METODOS_PAGO_LINEA = ['PSE', 'Nequi', 'Tarjeta de crédito']
 export const METODOS_PAGO = [...METODOS_PAGO_LINEA, 'Efectivo']
@@ -351,10 +352,16 @@ export const anularCompra = (id) => operacion(() => apiRequest(`/compras/${id}/a
 // ---------- Pedidos (Maestro/Detalle: Pedido + Detalle_Pedido) ----------
 // Un pedido cubre la compra en línea del cliente Y la venta en mostrador
 // (la "venta" es un pedido en estado En proceso o Entregado). El precio lo pone el servidor.
-const TRANSICIONES = { 1: [2, 4], 2: [3, 4], 3: [], 4: [] }
+// Pendiente (1) -> Aprobada (5, la usa el aplicativo móvil) -> En proceso (2) -> Entregado (3); Cancelado (4).
+const TRANSICIONES = { 1: [5, 2, 4], 5: [2, 4], 2: [3, 4], 3: [], 4: [] }
 export const transicionesPedido = (id_estado) => TRANSICIONES[id_estado] || []
-// Camino de estados para llegar del actual al pedido (Pendiente -> En proceso -> Entregado)
-const caminoEstados = (desde, hasta) => (hasta > desde && hasta <= 3 ? [1, 2, 3].filter((e) => e > desde && e <= hasta) : [])
+// Camino de estados para llegar del actual al pedido, siguiendo el orden del flujo
+const ORDEN_ESTADOS = [1, 5, 2, 3]
+const caminoEstados = (desde, hasta) => {
+  const i = ORDEN_ESTADOS.indexOf(desde)
+  const j = ORDEN_ESTADOS.indexOf(hasta)
+  return i >= 0 && j > i ? ORDEN_ESTADOS.slice(i + 1, j + 1).filter((e) => e !== 5 || hasta === 5) : []
+}
 
 // datos = { id_pedido?, id_cliente, id_usuario, id_estado_pedido, direccion_envio, metodo_pago, lineas:[{id_producto,cantidad}] }
 export const guardarPedido = (datos) =>

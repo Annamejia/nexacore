@@ -1,6 +1,7 @@
 // Reglas de negocio que mueven el stock. Cada función corre dentro de una transacción (client)
 // y bloquea las filas de producto (FOR UPDATE) para que dos operaciones no se pisen.
 import { config } from './config.js'
+import { usuarioActual } from './contexto.js'
 import { ESTADO } from './permissions.js'
 import { bad, iva, mergeLines, notFound, text } from './util.js'
 
@@ -14,16 +15,36 @@ async function lockProducts(client, ids) {
   return new Map(rows.map((p) => [p.id_producto, p]))
 }
 
-const adjust = (client, id, delta) =>
-  client.query(
+// Mueve el stock y deja el movimiento en el kárdex (Entrada si suma, Salida si resta).
+async function adjust(client, id, delta, detalle, tipo = delta >= 0 ? 'Entrada' : 'Salida') {
+  if (!delta) return
+  await client.query(
     'UPDATE producto SET existencia_actual = existencia_actual + $1 WHERE id_producto = $2',
     [delta, id],
   )
+  await registrarMovimiento(client, id, tipo, delta, detalle)
+}
+
+export const registrarMovimiento = (client, id_producto, tipo, cantidad, detalle) =>
+  client.query(
+    'INSERT INTO movimiento_inventario (id_producto, tipo, cantidad, detalle, id_usuario) VALUES ($1, $2, $3, $4, $5)',
+    [id_producto, tipo, cantidad, String(detalle ?? '').slice(0, 150), usuarioActual()],
+  )
+
+// Historial de cambios de estado de pedidos y compras (fecha, responsable y motivo).
+export const registrarEstado = (client, entidad, id, estado, detalle = null) =>
+  client.query(
+    'INSERT INTO historial_estado (entidad, id_registro, estado, id_usuario, detalle) VALUES ($1, $2, $3, $4, $5)',
+    [entidad, id, estado, usuarioActual(), detalle ? String(detalle).slice(0, 255) : null],
+  )
+
+const nombreEstado = async (client, id) =>
+  (await client.query('SELECT nombre_estado FROM estado_pedido WHERE id_estado_pedido = $1', [id])).rows[0]?.nombre_estado ?? String(id)
 
 /* ------------------------------ Pedidos ------------------------------ */
 
 // Descuenta del stock; el precio SIEMPRE sale de producto.precio_venta (no se confía en el cliente).
-async function salidaPedido(client, items) {
+async function salidaPedido(client, items, detalle) {
   const prods = await lockProducts(client, items.map((i) => i.id_producto))
   const lines = items.map((i) => {
     const p = prods.get(i.id_producto)
@@ -34,7 +55,7 @@ async function salidaPedido(client, items) {
     }
     return { id_producto: p.id_producto, cantidad: i.cantidad, precio_unitario: p.precio_venta }
   })
-  for (const l of lines) await adjust(client, l.id_producto, -l.cantidad)
+  for (const l of lines) await adjust(client, l.id_producto, -l.cantidad, detalle)
   return lines
 }
 
@@ -63,21 +84,30 @@ function datosPedido(data) {
   const metodo_pago = text(data.metodo_pago)
   if (!direccion_envio) throw bad('La dirección de envío es obligatoria.')
   if (!metodo_pago) throw bad('Selecciona el método de pago.')
-  return { direccion_envio, metodo_pago, items: mergeLines(data.items) }
+  return {
+    direccion_envio,
+    metodo_pago,
+    departamento: text(data.departamento).slice(0, 50) || null,
+    municipio: text(data.municipio).slice(0, 50) || null,
+    items: mergeLines(data.items),
+  }
 }
 
-export async function crearPedido(client, { id_cliente, id_usuario, ...data }) {
-  const { direccion_envio, metodo_pago, items } = datosPedido(data)
+// origen: 'Tienda virtual' (cliente en la web), 'App móvil' (punto de venta) o 'Panel web' (personal en la web).
+export async function crearPedido(client, { id_cliente, id_usuario, origen = 'Panel web', ...data }) {
+  const { direccion_envio, metodo_pago, departamento, municipio, items } = datosPedido(data)
   await validarClienteActivo(client, id_cliente)
-  const lines = await salidaPedido(client, items)
   const { rows } = await client.query(
-    `INSERT INTO pedido (id_estado_pedido, id_cliente, id_usuario, fecha_pedido, direccion_envio, metodo_pago, iva)
-     VALUES ($1, $2, $3, NOW(), $4, $5, 0)
+    `INSERT INTO pedido (id_estado_pedido, id_cliente, id_usuario, fecha_pedido, direccion_envio, metodo_pago, iva,
+                         origen, departamento, municipio)
+     VALUES ($1, $2, $3, NOW(), $4, $5, 0, $6, $7, $8)
      RETURNING id_pedido`,
-    [ESTADO.PENDIENTE, id_cliente, id_usuario ?? null, direccion_envio, metodo_pago],
+    [ESTADO.PENDIENTE, id_cliente, id_usuario ?? null, direccion_envio, metodo_pago, origen, departamento, municipio],
   )
   const id_pedido = rows[0].id_pedido
+  const lines = await salidaPedido(client, items, `Pedido #${id_pedido}`)
   await insertarDetallePedido(client, id_pedido, lines)
+  await registrarEstado(client, 'pedido', id_pedido, 'Pendiente', `Registrado desde ${origen}`)
   return id_pedido
 }
 
@@ -88,7 +118,7 @@ export async function actualizarPedido(client, id_pedido, data) {
   if (pedido.id_estado_pedido !== ESTADO.PENDIENTE) {
     throw bad('Solo se puede editar un pedido en estado Pendiente.')
   }
-  const { direccion_envio, metodo_pago, items } = datosPedido(data)
+  const { direccion_envio, metodo_pago, departamento, municipio, items } = datosPedido(data)
   const id_cliente = data.id_cliente ?? pedido.id_cliente
   await validarClienteActivo(client, id_cliente)
 
@@ -98,25 +128,29 @@ export async function actualizarPedido(client, id_pedido, data) {
     [id_pedido],
   )
   if (old.length) await lockProducts(client, old.map((o) => o.id_producto))
-  for (const o of old) await adjust(client, o.id_producto, o.cantidad)
+  for (const o of old) await adjust(client, o.id_producto, o.cantidad, `Edición pedido #${id_pedido}`)
   await client.query('DELETE FROM detalle_pedido WHERE id_pedido = $1', [id_pedido])
 
-  const lines = await salidaPedido(client, items)
+  const lines = await salidaPedido(client, items, `Pedido #${id_pedido}`)
   await client.query(
-    'UPDATE pedido SET id_cliente = $1, direccion_envio = $2, metodo_pago = $3 WHERE id_pedido = $4',
-    [id_cliente, direccion_envio, metodo_pago, id_pedido],
+    `UPDATE pedido SET id_cliente = $1, direccion_envio = $2, metodo_pago = $3,
+            departamento = COALESCE($4, departamento), municipio = COALESCE($5, municipio)
+      WHERE id_pedido = $6`,
+    [id_cliente, direccion_envio, metodo_pago, departamento, municipio, id_pedido],
   )
   await insertarDetallePedido(client, id_pedido, lines)
 }
 
+// Pendiente → Aprobada → En proceso → Entregado. Desde Pendiente se puede saltar a En proceso (flujo de la web).
 const TRANSICIONES = {
-  [ESTADO.PENDIENTE]: [ESTADO.EN_PROCESO, ESTADO.CANCELADO],
+  [ESTADO.PENDIENTE]: [ESTADO.APROBADA, ESTADO.EN_PROCESO, ESTADO.CANCELADO],
+  [ESTADO.APROBADA]: [ESTADO.EN_PROCESO, ESTADO.CANCELADO],
   [ESTADO.EN_PROCESO]: [ESTADO.ENTREGADO, ESTADO.CANCELADO],
   [ESTADO.ENTREGADO]: [],
   [ESTADO.CANCELADO]: [],
 }
 
-export async function cambiarEstadoPedido(client, id_pedido, nuevo, { soloCliente } = {}) {
+export async function cambiarEstadoPedido(client, id_pedido, nuevo, { soloCliente, motivo } = {}) {
   const { rows } = await client.query('SELECT * FROM pedido WHERE id_pedido = $1 FOR UPDATE', [id_pedido])
   const pedido = rows[0]
   if (!pedido || (soloCliente && pedido.id_cliente !== soloCliente)) {
@@ -131,12 +165,16 @@ export async function cambiarEstadoPedido(client, id_pedido, nuevo, { soloClient
       [id_pedido],
     )
     if (det.length) await lockProducts(client, det.map((d) => d.id_producto))
-    for (const d of det) await adjust(client, d.id_producto, d.cantidad) // revierte el stock
+    for (const d of det) await adjust(client, d.id_producto, d.cantidad, `Anulación pedido #${id_pedido}`) // revierte el stock
   }
+  const razon = nuevo === ESTADO.CANCELADO ? text(motivo).slice(0, 255) || null : null
   await client.query(
-    'UPDATE pedido SET id_estado_pedido = $1, fecha_entrega = $2 WHERE id_pedido = $3',
-    [nuevo, nuevo === ESTADO.ENTREGADO ? new Date() : pedido.fecha_entrega, id_pedido],
+    `UPDATE pedido SET id_estado_pedido = $1, fecha_entrega = $2,
+            motivo_anulacion = COALESCE($3, motivo_anulacion)
+      WHERE id_pedido = $4`,
+    [nuevo, nuevo === ESTADO.ENTREGADO ? new Date() : pedido.fecha_entrega, razon, id_pedido],
   )
+  await registrarEstado(client, 'pedido', id_pedido, await nombreEstado(client, nuevo), razon)
 }
 
 /* ------------------------------ Compras ------------------------------ */
@@ -155,16 +193,22 @@ async function datosCompra(client, data) {
   return { items, fecha }
 }
 
-async function entradaCompra(client, id_compra, items) {
+// conStock = false: compra Pendiente (orden al proveedor); el stock entra al recepcionarla.
+async function entradaCompra(client, id_compra, items, conStock = true) {
   const prods = await lockProducts(client, items.map((i) => i.id_producto))
   let total = 0
   for (const i of items) {
     if (!prods.has(i.id_producto)) throw bad('Hay un producto que no existe.')
-    const ivaLinea = iva(i.cantidad, i.precio_unitario)
+    if (!conStock && !(i.precio_unitario > 0)) throw bad('El precio unitario debe ser mayor a cero.')
+    const ivaLinea = i.iva_pct === undefined
+      ? iva(i.cantidad, i.precio_unitario)
+      : Math.round(i.cantidad * i.precio_unitario * i.iva_pct * 100) / 100
     total += ivaLinea
-    await adjust(client, i.id_producto, i.cantidad)
-    // El último precio de compra queda como precio de compra del producto.
-    await client.query('UPDATE producto SET precio_compra = $1 WHERE id_producto = $2', [i.precio_unitario, i.id_producto])
+    if (conStock) {
+      await adjust(client, i.id_producto, i.cantidad, `Compra #${id_compra}`)
+      // El último precio de compra queda como precio de compra del producto.
+      await client.query('UPDATE producto SET precio_compra = $1 WHERE id_producto = $2', [i.precio_unitario, i.id_producto])
+    }
     await client.query(
       'INSERT INTO compra_producto (id_compra, id_producto, cantidad, precio_unitario, iva_producto) VALUES ($1, $2, $3, $4, $5)',
       [id_compra, i.id_producto, i.cantidad, i.precio_unitario, ivaLinea],
@@ -173,7 +217,7 @@ async function entradaCompra(client, id_compra, items) {
   await client.query('UPDATE compra SET iva = $1 WHERE id_compra = $2', [total, id_compra])
 }
 
-async function revertirCompra(client, id_compra) {
+async function revertirCompra(client, id_compra, detalle) {
   const { rows: det } = await client.query(
     'SELECT id_producto, cantidad FROM compra_producto WHERE id_compra = $1 ORDER BY id_producto',
     [id_compra],
@@ -186,17 +230,21 @@ async function revertirCompra(client, id_compra) {
       throw bad(`No se puede revertir: ${p.nombre} ya tiene movimientos y solo quedan ${p.existencia_actual} unidades.`)
     }
   }
-  for (const d of det) await adjust(client, d.id_producto, -d.cantidad)
+  for (const d of det) await adjust(client, d.id_producto, -d.cantidad, detalle)
 }
 
+// data.pendiente = true (aplicativo móvil): la compra nace Pendiente y el stock entra al recepcionarla.
+// Sin esa marca (panel web) se registra recibida de una vez: estado Registrada y el stock entra ya.
 export async function crearCompra(client, data) {
   const { items, fecha } = await datosCompra(client, data)
+  const estado = data.pendiente ? 'Pendiente' : 'Registrada'
   const { rows } = await client.query(
-    "INSERT INTO compra (id_proveedor, fecha_compra, iva, estado) VALUES ($1, $2, 0, 'Registrada') RETURNING id_compra",
-    [data.id_proveedor, fecha],
+    'INSERT INTO compra (id_proveedor, fecha_compra, iva, estado) VALUES ($1, $2, 0, $3) RETURNING id_compra',
+    [data.id_proveedor, fecha, estado],
   )
   const id_compra = rows[0].id_compra
-  await entradaCompra(client, id_compra, items)
+  await entradaCompra(client, id_compra, items, estado === 'Registrada')
+  await registrarEstado(client, 'compra', id_compra, estado)
   return id_compra
 }
 
@@ -204,24 +252,98 @@ export async function actualizarCompra(client, id_compra, data) {
   const { rows } = await client.query('SELECT * FROM compra WHERE id_compra = $1 FOR UPDATE', [id_compra])
   const compra = rows[0]
   if (!compra) throw notFound('La compra no existe.')
-  if (compra.estado !== 'Registrada') throw bad('Una compra anulada no se puede editar.')
+  if (!['Registrada', 'Pendiente'].includes(compra.estado)) {
+    throw bad(`Una compra ${compra.estado === 'Anulada' ? 'anulada' : compra.estado === 'Recibida' ? 'recibida' : 'en tránsito'} no se puede editar.`)
+  }
+  const conStock = compra.estado === 'Registrada'
   const { items, fecha } = await datosCompra(client, data)
-  await revertirCompra(client, id_compra)
+  if (conStock) await revertirCompra(client, id_compra, `Edición compra #${id_compra}`)
   await client.query('DELETE FROM compra_producto WHERE id_compra = $1', [id_compra])
   await client.query(
     'UPDATE compra SET id_proveedor = $1, fecha_compra = $2 WHERE id_compra = $3',
     [data.id_proveedor, fecha, id_compra],
   )
-  await entradaCompra(client, id_compra, items)
+  await entradaCompra(client, id_compra, items, conStock)
 }
 
-export async function anularCompra(client, id_compra) {
+// Pendiente → En tránsito (el proveedor despachó la mercancía).
+export async function cambiarEstadoCompra(client, id_compra, estado) {
+  const { rows } = await client.query('SELECT * FROM compra WHERE id_compra = $1 FOR UPDATE', [id_compra])
+  const compra = rows[0]
+  if (!compra) throw notFound('La compra no existe.')
+  if (estado !== 'En tránsito' || compra.estado !== 'Pendiente') {
+    throw bad('Solo una compra Pendiente puede pasar a En tránsito. Para recibirla usa la recepción de mercancía.')
+  }
+  await client.query('UPDATE compra SET estado = $1 WHERE id_compra = $2', [estado, id_compra])
+  await registrarEstado(client, 'compra', id_compra, estado)
+}
+
+// Recepción de mercancía: entra al stock lo recibido (puede diferir de lo pedido) y la compra queda Recibida.
+// items: [{ id_producto, cantidad_recibida }]  (si un producto no llega en items, se asume lo pedido)
+export async function recepcionarCompra(client, id_compra, { items = [], novedad } = {}) {
+  const { rows } = await client.query('SELECT * FROM compra WHERE id_compra = $1 FOR UPDATE', [id_compra])
+  const compra = rows[0]
+  if (!compra) throw notFound('La compra no existe.')
+  if (!['Pendiente', 'En tránsito'].includes(compra.estado)) {
+    throw bad(compra.estado === 'Anulada' ? 'Una compra anulada no se puede recepcionar.' : 'Las existencias de esta compra ya se cargaron.')
+  }
+  const { rows: det } = await client.query('SELECT * FROM compra_producto WHERE id_compra = $1 ORDER BY id_producto', [id_compra])
+  const recibidas = new Map((Array.isArray(items) ? items : []).map((i) => [Number(i?.id_producto), Number(i?.cantidad_recibida)]))
+  await lockProducts(client, det.map((d) => d.id_producto))
+  let diferencias = 0
+  for (const d of det) {
+    const r = recibidas.has(d.id_producto) ? recibidas.get(d.id_producto) : d.cantidad
+    if (!Number.isInteger(r) || r < 0) throw bad('Las cantidades recibidas deben ser enteros de cero en adelante.')
+    if (r !== d.cantidad) diferencias++
+    await adjust(client, d.id_producto, r, `Compra #${id_compra} (recepción)`)
+    if (r > 0) await client.query('UPDATE producto SET precio_compra = $1 WHERE id_producto = $2', [d.precio_unitario, d.id_producto])
+    await client.query('UPDATE compra_producto SET cantidad_recibida = $1 WHERE id_compra = $2 AND id_producto = $3', [r, id_compra, d.id_producto])
+  }
+  const nota = text(novedad).slice(0, 255) || null
+  if (diferencias && !nota) throw bad('Las cantidades recibidas difieren de las pedidas: registra la novedad.')
+  await client.query(
+    "UPDATE compra SET estado = 'Recibida', fecha_recepcion = NOW(), novedad = $1 WHERE id_compra = $2",
+    [nota, id_compra],
+  )
+  await registrarEstado(client, 'compra', id_compra, 'Recibida', nota)
+}
+
+// Una compra Recibida (recepcionada en el móvil) no se anula; la Registrada de la web sí (revierte el stock).
+export async function anularCompra(client, id_compra, motivo) {
   const { rows } = await client.query('SELECT * FROM compra WHERE id_compra = $1 FOR UPDATE', [id_compra])
   const compra = rows[0]
   if (!compra) throw notFound('La compra no existe.')
   if (compra.estado === 'Anulada') throw bad('La compra ya está anulada.')
-  await revertirCompra(client, id_compra)
-  await client.query("UPDATE compra SET estado = 'Anulada' WHERE id_compra = $1", [id_compra])
+  if (compra.estado === 'Recibida') throw bad('Una compra Recibida no puede anularse.')
+  if (compra.estado === 'Registrada') await revertirCompra(client, id_compra, `Anulación compra #${id_compra}`)
+  const razon = text(motivo).slice(0, 255) || null
+  await client.query("UPDATE compra SET estado = 'Anulada', motivo_anulacion = $1 WHERE id_compra = $2", [razon, id_compra])
+  await registrarEstado(client, 'compra', id_compra, 'Anulada', razon)
+}
+
+// Inventario ciego: deja las existencias en lo contado y registra el ajuste (faltante o sobrante).
+// items: [{ id_producto, contado }]
+export async function ajustarInventario(client, items) {
+  if (!Array.isArray(items) || !items.length) throw bad('No hay conteos para ajustar.')
+  const conteos = new Map()
+  for (const i of items) {
+    const id = Number(i?.id_producto)
+    const contado = Number(i?.contado)
+    if (!Number.isInteger(id) || id <= 0) throw bad('Hay un conteo sin producto.')
+    if (!Number.isInteger(contado) || contado < 0) throw bad('Las cantidades contadas deben ser enteros de cero en adelante.')
+    conteos.set(id, contado)
+  }
+  const prods = await lockProducts(client, [...conteos.keys()])
+  const ajustes = []
+  for (const [id, contado] of conteos) {
+    const p = prods.get(id)
+    if (!p) throw bad('Hay un producto que no existe.')
+    const diferencia = contado - p.existencia_actual
+    if (!diferencia) continue
+    await adjust(client, id, diferencia, 'Inventario ciego', 'Ajuste')
+    ajustes.push({ id_producto: id, diferencia })
+  }
+  return ajustes
 }
 
 /* ------------------------------ Devoluciones ------------------------------ */
@@ -297,9 +419,9 @@ export async function cambiarEstadoDevolucion(client, id, estado) {
     if (producto.existencia_actual < dev.cantidad) {
       throw bad('No se puede cambiar el estado: las unidades reingresadas ya se vendieron.')
     }
-    await adjust(client, dev.id_producto, -dev.cantidad)
+    await adjust(client, dev.id_producto, -dev.cantidad, `Devolución #${id} reabierta`)
   }
-  if (estado === 'Finalizada') await adjust(client, dev.id_producto, dev.cantidad)
+  if (estado === 'Finalizada') await adjust(client, dev.id_producto, dev.cantidad, `Devolución #${id}`)
   await client.query(
     'UPDATE detalle_devolucion SET estado = $1 WHERE id_detalle_devolucion = $2',
     [estado, id],

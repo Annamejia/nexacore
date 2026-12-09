@@ -21,7 +21,8 @@ Cuentas de `seed:demo`: `carlos@nexacore.co / Vendedor2026*` (Vendedor) y `clien
 ## Base de datos
 `sql/schema.sql` sigue el script del equipo con estos ajustes (los mismos de `cambios_bd.sql` del frontend):
 `Categoria` sin estado · `Rol.estado` · `Detalle_devolucion.estado` (Pendiente, En proceso, Finalizada, Rechazada) ·
-`Rol_Permiso` con llave primaria `(id_rol, id_permiso, id_privilegio)` · `Proveedor.numero_documento` (sin tilde).
+`Rol_Permiso` con llave primaria `(id_rol, id_permiso, id_privilegio)` · `Proveedor.numero_documento` (sin tilde) ·
+`Pedido.comprobante_pago` para asociar el nombre privado del archivo. `npm run migrate` agrega esta columna también a bases existentes.
 Las contraseñas se guardan con **bcrypt** (nunca en texto plano).
 
 ## Autenticación
@@ -39,16 +40,16 @@ Mensajes de error: JSON `{ "error": "texto en español" }` con 400 (datos), 401 
 | Productos | `GET/POST /productos` · `GET/PUT /productos/:id` · `PATCH /productos/:id/estado` · `POST /productos/:id/fotos` (multipart, campo `foto`) · `DELETE /productos/:id/fotos/:id_foto` | Productos |
 | Proveedores | `GET/POST /proveedores` · `GET/PUT /proveedores/:id` · `PATCH /proveedores/:id/estado` | Proveedores |
 | Compras (M/D) | `GET/POST /compras` · `GET/PUT /compras/:id` · `POST /compras/:id/anular` | Compras |
-| Pedidos (M/D) | `GET/POST /pedidos` · `GET /pedidos/estados` · `GET/PUT /pedidos/:id` · `PATCH /pedidos/:id/estado` | Pedidos |
+| Pedidos (M/D) | `GET/POST /pedidos` · `GET /pedidos/estados` · `GET/PUT /pedidos/:id` · `PATCH /pedidos/:id/estado` · `GET /pedidos/:id/comprobante` | Pedidos |
 | Clientes | `GET/POST /clientes` · `GET/PUT /clientes/:id` · `PATCH /clientes/:id/estado` · `GET /clientes/:id/pedidos` | Clientes (historial = privilegio) |
 | Devoluciones | `GET/POST /devoluciones` · `GET /devoluciones/elegibles` · `GET /devoluciones/:id` · `PATCH /devoluciones/:id/estado` | Devoluciones |
 | Usuarios | `GET/POST /usuarios` · `GET/PUT /usuarios/:id` · `PATCH /usuarios/:id/estado` | Usuarios |
 | Roles | `GET/POST /roles` · `GET/PUT /roles/:id` · `PUT /roles/:id/permisos` · `PATCH /roles/:id/estado` · `GET /permisos/catalogo` | Roles |
 | Dashboard | `GET /dashboard?period=month\|6m\|all` | Dashboard |
 | Tienda (público) | `GET /tienda/categorias` · `GET /tienda/productos?q=&id_categoria=&orden=` · `GET /tienda/productos/:id` | — |
-| Cuenta cliente | `GET/PUT /tienda/mi-cuenta` · `POST /tienda/pedidos` · `GET /tienda/mis-pedidos[/:id]` · `POST /tienda/mis-pedidos/:id/cancelar` · `POST /tienda/devoluciones` · `GET /tienda/mis-devoluciones` | sesión de cliente |
+| Cuenta cliente | `GET/PUT /tienda/mi-cuenta` · `POST /tienda/pedidos` · `GET /tienda/mis-pedidos[/:id]` · `POST /tienda/mis-pedidos/:id/comprobante` (multipart, campo `comprobante`) · `GET /tienda/mis-pedidos/:id/comprobante` · `POST /tienda/mis-pedidos/:id/cancelar` · `POST /tienda/devoluciones` · `GET /tienda/mis-devoluciones` | sesión de cliente |
 
-Las fotos se guardan en `UPLOAD_DIR` y se sirven en `/uploads/<archivo>` (en `Galeria_fotos.url_imagen` queda esa ruta).
+Las fotos se guardan en `UPLOAD_DIR` y se sirven en `/uploads/<archivo>` (en `Galeria_fotos.url_imagen` queda esa ruta). Los comprobantes PDF/JPG/PNG (máximo 5 MB) se guardan en `RECEIPT_UPLOAD_DIR`, fuera de la carpeta pública, y solo se entregan por los endpoints autenticados del cliente dueño del pedido o del personal con permiso de consulta.
 
 ### Ejemplos de cuerpos
 ```jsonc
@@ -62,8 +63,8 @@ Las fotos se guardan en `UPLOAD_DIR` y se sirven en `/uploads/<archivo>` (en `Ga
 // POST /api/pedidos   (el precio SIEMPRE sale de Producto.precio_venta; venta en mostrador = método "Efectivo")
 { "id_cliente":1, "direccion_envio":"Calle 10 # 20-30", "metodo_pago":"Efectivo", "items":[{ "id_producto":3, "cantidad":2 }] }
 
-// PATCH /api/pedidos/:id/estado   (2 En proceso · 3 Entregado · 4 Cancelado → devuelve el stock)
-{ "id_estado_pedido": 4 }
+// PATCH /api/pedidos/:id/estado   (5 Aprobada · 2 En proceso · 3 Entregado · 4 Cancelado → devuelve el stock)
+{ "id_estado_pedido": 4, "motivo": "El cliente desistió" }
 
 // POST /api/devoluciones   (pedido Entregado; cantidad ≤ vendida − ya devuelta)
 { "id_pedido":12, "id_producto":3, "cantidad":1, "motivo":"Falla de carga" }
@@ -78,7 +79,7 @@ Las fotos se guardan en `UPLOAD_DIR` y se sirven en `/uploads/<archivo>` (en `Ga
 ## Reglas de negocio (en el servidor, dentro de transacciones)
 - `existencia_actual` **no se edita**: Compra (+) · Pedido (− al registrar) · Cancelar pedido (+) · Anular compra (−, falla si ya se vendió) · Devolución Finalizada (+; al salir de Finalizada vuelve a restar).
 - Las filas de producto se bloquean (`FOR UPDATE`) en cada movimiento: dos pedidos simultáneos por la última unidad → uno gana y el otro recibe 400. El stock nunca queda negativo.
-- Pedido: estados `Pendiente → En proceso → Entregado`, o `Cancelado` desde Pendiente/En proceso. Solo se edita en `Pendiente`. Los pedidos de la tienda se asignan al primer Vendedor activo.
+- Pedido: estados `Pendiente → (Aprobada →) En proceso → Entregado`, o `Cancelado` (con motivo opcional) desde Pendiente, Aprobada o En proceso. Solo se edita en `Pendiente`. Los pedidos de la tienda se asignan al primer Vendedor activo.
 - Devolución: solo sobre pedidos `Entregado`; estados `Pendiente`, `En proceso`, `Finalizada`, `Rechazada`. No hay garantía.
 - Ventas no existe como módulo: una venta es un pedido En proceso o Entregado.
 - IVA: `IVA_RATE=0` en `.env` (la empresa no cobra IVA). Igual se guardan `iva` e `iva_producto`; si algún día cambia, se ajusta ese valor.
@@ -91,3 +92,24 @@ Las fotos se guardan en `UPLOAD_DIR` y se sirven en `/uploads/<archivo>` (en `Ga
   Si el frontend llama a la API directamente (`VITE_API_URL`), define `CORS_ORIGIN` con su URL.
 - Extras para el panel: `POST /auth/register` con `tipo: "vendedor" | "administrador"` crea un usuario **Inactivo**;
   `PATCH /pedidos/:id/responsable` cambia el responsable; `POST /pedidos` acepta `id_usuario` (responsable).
+
+## Extensiones para el aplicativo móvil (`../nexacore-movil`)
+La app del administrador usa esta misma API. Las extensiones solo agregan columnas, tablas y endpoints (`npm run migrate` las crea), así que la web sigue igual.
+
+| Función | Endpoint / regla |
+|---|---|
+| Bloqueo de acceso | 5 intentos fallidos seguidos bloquean el correo 15 min (HTTP 429). |
+| Recuperar clave | `POST /auth/recuperar {email}` envía un código de 6 dígitos válido 30 min. Luego `POST /auth/recuperar/validar {email,codigo}` y `POST /auth/recuperar/cambiar {email,codigo,password,confirm_password}`. |
+| Correo | Variables `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` y `SMTP_FROM`. Sin `SMTP_HOST` el código se escribe en el registro del servidor (en Render: *Logs*). |
+| Perfil del personal | `PUT /auth/perfil {primer_nombre, segundo_nombre, primer_apellido, segundo_apellido, correo, telefono}` |
+| Origen del pedido | `pedido.origen` = `Tienda virtual`, `App móvil` o `Panel web` (`POST /pedidos {origen}`). También guarda `departamento`, `municipio` y `motivo_anulacion`. |
+| Estado Aprobada | Pago verificado de un pedido (id 5). Pendiente → Aprobada → En proceso. |
+| Comprobante desde el personal | `POST /pedidos/:id/comprobante` (multipart, campo `comprobante`) |
+| Cliente rápido (POS) | `POST /clientes/rapido {primer_nombre, primer_apellido, documento, telefono, canal_contacto, correo?}` |
+| Compras con recepción | `POST /compras {pendiente:true, ...}` crea la compra Pendiente sin mover el stock. `PATCH /compras/:id/estado {estado:"En tránsito"}`. `POST /compras/:id/recepcion {items:[{id_producto,cantidad_recibida}], novedad}` carga lo recibido; si hay diferencias, la novedad es obligatoria. Los ítems aceptan `iva_pct` (0 a 1) por línea. |
+| Kardex | Cada movimiento de stock se guarda en `movimiento_inventario` (tipo, cantidad, detalle, usuario). Se consulta en `GET /productos/:id/movimientos`. |
+| Existencia inicial | `POST /productos {existencia_inicial}` |
+| Inventario ciego | `POST /productos/inventario-ciego {items:[{id_producto, contado}]}` registra un movimiento de Ajuste por cada diferencia. |
+| Historial de estados | `historial_estado` guarda fecha, usuario y detalle de cada cambio de pedidos y compras (viene en `/api/estado`). |
+| Archivos en Render | El disco de Render es temporal, así que fotos y comprobantes también se guardan en la tabla `archivo`. Si el archivo ya no está en el disco, se sirve desde la BD. |
+

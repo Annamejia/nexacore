@@ -148,7 +148,34 @@ function datosCliente(b) {
   }
 }
 
-const CLIENTE_COLS = 'id_cliente, tipo_documento, documento, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido, correo, telefono, departamento, municipio, direccion, estado'
+const CLIENTE_COLS = 'id_cliente, tipo_documento, documento, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido, correo, telefono, departamento, municipio, direccion, estado, canal_contacto'
+
+// Registro rápido desde el punto de venta móvil: nombre, documento, teléfono y canal de contacto preferido.
+// Sin correo ni contraseña (si luego quiere comprar en la web, se le completan los datos en Clientes).
+router.post(
+  '/clientes/rapido',
+  requireCan(['Clientes', 'Crear'], ['Pedidos', 'Crear']),
+  wrap(async (req, res) => {
+    const b = req.body
+    need(b, [['primer_nombre', 'nombre'], ['documento', 'documento'], ['telefono', 'teléfono']])
+    const documento = text(b.documento)
+    if (!/^\d{6,15}$/.test(documento)) throw bad('El documento debe tener entre 6 y 15 dígitos, sin puntos.')
+    const telefono = text(b.telefono).replace(/\s/g, '')
+    if (!/^\d{7,12}$/.test(telefono)) throw bad('El teléfono debe tener entre 7 y 12 dígitos.')
+    if (await one('SELECT 1 FROM cliente WHERE documento = $1', [documento])) throw conflict('Ya existe un cliente con ese documento.')
+    const correo = text(b.correo).toLowerCase() || null
+    if (correo) {
+      if (!EMAIL_RE.test(correo)) throw bad('Ingresa un correo válido.')
+      await emailLibre(correo)
+    }
+    const r = await pool.query(
+      `INSERT INTO cliente (tipo_documento, documento, primer_nombre, primer_apellido, correo, telefono, canal_contacto, estado)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'Activo') RETURNING id_cliente`,
+      [text(b.tipo_documento) || 'CC', documento, text(b.primer_nombre), text(b.primer_apellido), correo, telefono, text(b.canal_contacto).slice(0, 30) || null]
+    )
+    res.status(201).json(await one(`SELECT ${CLIENTE_COLS} FROM cliente WHERE id_cliente = $1`, [r.rows[0].id_cliente]))
+  })
+)
 
 router.get(
   '/clientes',

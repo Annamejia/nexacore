@@ -27,7 +27,12 @@ export const ESTADOS_PEDIDO = [
   ['En proceso', 'Pedido en alistamiento o en camino'],
   ['Entregado', 'Pedido entregado al cliente'],
   ['Cancelado', 'Pedido cancelado; el stock se devolvió'],
+  ['Aprobada', 'Pago verificado; pedido aprobado para alistar'],
 ]
-export const ESTADO = { PENDIENTE: 1, EN_PROCESO: 2, ENTREGADO: 3, CANCELADO: 4 }
+// Los ids siguen el orden de la lista (Aprobada llegó después con el aplicativo móvil, por eso es el 5).
+// Flujo: Pendiente → Aprobada → En proceso → Entregado (Finalizada en el móvil); Cancelado mientras no esté entregado.
+export const ESTADO = { PENDIENTE: 1, EN_PROCESO: 2, ENTREGADO: 3, CANCELADO: 4, APROBADA: 5 }
+export const ORIGENES_PEDIDO = ['Tienda virtual', 'App móvil', 'Panel web']
+export const ESTADOS_COMPRA = ['Pendiente', 'En tránsito', 'Recibida', 'Registrada', 'Anulada']
 export const ESTADOS_DEVOLUCION = ['Pendiente', 'En proceso', 'Finalizada', 'Rechazada']
 export const METODOS_PAGO = ['Efectivo', 'PSE', 'Nequi', 'Tarjeta de crédito']

@@ -12,8 +12,8 @@ import { wrap } from '../util.js'
 
 export const router = Router()
 
-const CLIENTE_COLS = 'id_cliente, tipo_documento, documento, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido, correo, telefono, departamento, municipio, direccion, estado'
-const USUARIO_COLS = 'id_usuario, id_rol, tipo_documento, numero_documento, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido, correo, estado'
+const CLIENTE_COLS = 'id_cliente, tipo_documento, documento, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido, correo, telefono, departamento, municipio, direccion, estado, canal_contacto'
+const USUARIO_COLS = 'id_usuario, id_rol, tipo_documento, numero_documento, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido, correo, estado, telefono'
 const PRODUCTO_PUBLICO = 'id_producto, id_categoria, nombre, descripcion, stock_min, existencia_actual, precio_venta, estado'
 
 function leerSesion(req) {
@@ -54,6 +54,8 @@ router.get('/', wrap(async (req, res) => {
     proveedor: [],
     compra: [],
     compra_producto: [],
+    movimiento_inventario: [],
+    historial_estado: [],
     usuario: [],
     rol: [],
     permiso: [],
@@ -64,6 +66,9 @@ router.get('/', wrap(async (req, res) => {
   const verInventario = staff && can(['Productos', 'Consultar'], ['Compras', 'Consultar'], ['Compras', 'Crear'])
   if (verInventario) {
     out.producto = await query('SELECT * FROM producto ORDER BY id_producto')
+    if (can(['Productos', 'Consultar'])) {
+      out.movimiento_inventario = await query('SELECT * FROM movimiento_inventario ORDER BY fecha DESC, id_movimiento DESC')
+    }
   } else {
     // Público: productos activos y, para el cliente o el personal, también los que aparecen en sus pedidos.
     out.producto = await query(
@@ -111,6 +116,10 @@ router.get('/', wrap(async (req, res) => {
     if (can(['Compras', 'Consultar'])) {
       out.compra = await query('SELECT * FROM compra ORDER BY id_compra')
       out.compra_producto = await query('SELECT * FROM compra_producto')
+    }
+    const entidades = [verPedidos && 'pedido', can(['Compras', 'Consultar']) && 'compra'].filter(Boolean)
+    if (entidades.length) {
+      out.historial_estado = await query('SELECT * FROM historial_estado WHERE entidad = ANY($1::text[]) ORDER BY fecha, id_historial', [entidades])
     }
     // Nombres del personal (responsables de pedidos) y la estructura de roles/permisos que arma el menú.
     out.usuario = await query(`SELECT ${USUARIO_COLS} FROM usuario ORDER BY id_usuario`)

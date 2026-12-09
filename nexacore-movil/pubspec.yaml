@@ -1,0 +1,31 @@
+name: nexacore_movil
+description: NexaCore - Aplicativo móvil del administrador (compras, ventas y dashboard).
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  file_picker: ^13.6.0
+  flutter:
+    sdk: flutter
+  flutter_local_notifications: ^23.0.4
+  http: ^1.6.0
+  image_picker: ^1.1.2
+  mobile_scanner: ^7.5.0
+  permission_handler: ^13.1.1
+  print_bluetooth_thermal: ^1.2.5
+  share_plus: ^13.3.1
+  shared_preferences: ^2.5.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo.png
+    - public/Products/

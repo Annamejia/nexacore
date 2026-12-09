@@ -122,8 +122,11 @@ CREATE TABLE pedido (
     fecha_entrega TIMESTAMP,
     direccion_envio VARCHAR(150),
     metodo_pago VARCHAR(50),
-    iva DECIMAL(10, 2)
+    iva DECIMAL(10, 2),
+    comprobante_pago VARCHAR(255)
 );
+
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS comprobante_pago VARCHAR(255);
 
 CREATE TABLE detalle_pedido (
     id_producto INTEGER REFERENCES producto(id_producto),
@@ -163,4 +166,69 @@ CREATE TABLE compra_producto (
     precio_unitario DECIMAL(10, 2),
     iva_producto DECIMAL(10, 2),
     PRIMARY KEY (id_compra, id_producto)
+);
+-- ==========================================
+-- 4. EXTENSIONES DEL APLICATIVO MÓVIL
+--    (solo agregan columnas y tablas; la web sigue funcionando igual)
+-- ==========================================
+
+ALTER TABLE usuario ADD COLUMN IF NOT EXISTS telefono VARCHAR(20);
+ALTER TABLE cliente ADD COLUMN IF NOT EXISTS canal_contacto VARCHAR(30);
+
+-- Origen del pedido (Tienda virtual, App móvil o Panel web), datos de envío y motivo de anulación.
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS origen VARCHAR(30);
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS departamento VARCHAR(50);
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS municipio VARCHAR(50);
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS motivo_anulacion VARCHAR(255);
+
+-- Compras con ciclo Pendiente → En tránsito → Recibida (el stock entra al recepcionar).
+ALTER TABLE compra ADD COLUMN IF NOT EXISTS motivo_anulacion VARCHAR(255);
+ALTER TABLE compra ADD COLUMN IF NOT EXISTS novedad VARCHAR(255);
+ALTER TABLE compra ADD COLUMN IF NOT EXISTS fecha_recepcion TIMESTAMP;
+ALTER TABLE compra_producto ADD COLUMN IF NOT EXISTS cantidad_recibida INTEGER;
+
+-- Quién cambió el estado de un pedido o de una compra, cuándo y por qué.
+CREATE TABLE historial_estado (
+    id_historial SERIAL PRIMARY KEY,
+    entidad VARCHAR(10) NOT NULL,
+    id_registro INTEGER NOT NULL,
+    estado VARCHAR(30) NOT NULL,
+    fecha TIMESTAMP NOT NULL DEFAULT NOW(),
+    id_usuario INTEGER REFERENCES usuario(id_usuario),
+    detalle VARCHAR(255)
+);
+
+-- Kárdex: cada entrada, salida o ajuste de existencias.
+CREATE TABLE movimiento_inventario (
+    id_movimiento SERIAL PRIMARY KEY,
+    id_producto INTEGER REFERENCES producto(id_producto),
+    fecha TIMESTAMP NOT NULL DEFAULT NOW(),
+    tipo VARCHAR(10) NOT NULL,
+    cantidad INTEGER NOT NULL,
+    detalle VARCHAR(150),
+    id_usuario INTEGER REFERENCES usuario(id_usuario)
+);
+
+-- Archivos subidos (fotos y comprobantes) guardados en la base: en Render el disco se borra al reiniciar.
+CREATE TABLE archivo (
+    nombre VARCHAR(80) PRIMARY KEY,
+    tipo VARCHAR(50) NOT NULL,
+    contenido BYTEA NOT NULL,
+    publico BOOLEAN NOT NULL DEFAULT FALSE,
+    fecha TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+-- Recuperación de contraseña con código de 6 dígitos (vigencia de 30 minutos).
+CREATE TABLE recuperacion_clave (
+    correo VARCHAR(100) PRIMARY KEY,
+    codigo_hash VARCHAR(255) NOT NULL,
+    expira TIMESTAMP NOT NULL,
+    intentos INTEGER NOT NULL DEFAULT 0
+);
+
+-- Bloqueo temporal tras 5 intentos fallidos de inicio de sesión.
+CREATE TABLE intento_login (
+    correo VARCHAR(100) PRIMARY KEY,
+    fallos INTEGER NOT NULL DEFAULT 0,
+    bloqueado_hasta TIMESTAMP
 );

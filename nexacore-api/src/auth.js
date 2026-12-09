@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken'
 import { config } from './config.js'
+import { contexto } from './contexto.js'
 import { query } from './db.js'
 import { forbidden, HttpError, wrap } from './util.js'
 
@@ -19,6 +20,7 @@ export const authenticate = wrap(async (req, _res, next) => {
   const payload = readToken(req)
   if (!payload) throw new HttpError(401, 'Debes iniciar sesión.')
   req.auth = payload
+  contexto.enterWith({ id_usuario: payload.kind === 'staff' ? payload.id : null })
   next()
 })
 

@@ -2,6 +2,7 @@
 import bcrypt from 'bcryptjs'
 import { Router } from 'express'
 import { requireCliente } from '../auth.js'
+import { cargarComprobante, guardarComprobantePedido, leerComprobantePedido, responderComprobante } from '../comprobantes.js'
 import { one, pool, query, tx } from '../db.js'
 import { DEVOLUCION_SELECT, PEDIDO_SELECT, PRODUCTO_SELECT, pedidoCompleto, productoConFotos } from '../queries.js'
 import { ESTADO } from '../permissions.js'
@@ -14,6 +15,14 @@ const idParam = (v) => {
   const n = num(v)
   if (!Number.isInteger(n) || n <= 0) throw bad('Identificador no válido.')
   return n
+}
+const validarIdPedido = (req, _res, next) => {
+  try {
+    req.idPedido = idParam(req.params.id)
+    next()
+  } catch (error) {
+    next(error)
+  }
 }
 
 /* --------- público --------- */
@@ -124,8 +133,16 @@ router.post('/pedidos', requireCliente, wrap(async (req, res) => {
      ORDER BY u.id_usuario
      LIMIT 1`
   )
+  const cuenta = await one('SELECT departamento, municipio FROM cliente WHERE id_cliente = $1', [req.auth.id])
   const id = await tx((conn) =>
-    svc.crearPedido(conn, { ...req.body, id_cliente: req.auth.id, id_usuario: vendedor?.id_usuario ?? null })
+    svc.crearPedido(conn, {
+      departamento: cuenta?.departamento,
+      municipio: cuenta?.municipio,
+      ...req.body,
+      id_cliente: req.auth.id,
+      id_usuario: vendedor?.id_usuario ?? null,
+      origen: 'Tienda virtual',
+    })
   )
   res.status(201).json(await pedidoCompleto(id, req.auth.id))
 }))
@@ -138,12 +155,22 @@ router.get('/mis-pedidos/:id', requireCliente, wrap(async (req, res) => {
   res.json(await pedidoCompleto(idParam(req.params.id), req.auth.id))
 }))
 
+router.post('/mis-pedidos/:id/comprobante', requireCliente, validarIdPedido, cargarComprobante, wrap(async (req, res) => {
+  const comprobante = await guardarComprobantePedido(req.idPedido, req.auth.id, req.file)
+  res.status(201).json({ comprobante_pago: comprobante })
+}))
+
+router.get('/mis-pedidos/:id/comprobante', requireCliente, wrap(async (req, res) => {
+  const comprobante = await leerComprobantePedido(idParam(req.params.id), req.auth.id)
+  responderComprobante(res, comprobante, req.params.id)
+}))
+
 // El cliente solo puede cancelar un pedido propio que siga Pendiente (el stock se devuelve).
 router.post('/mis-pedidos/:id/cancelar', requireCliente, wrap(async (req, res) => {
   const pedidoId = idParam(req.params.id)
   const pedido = await pedidoCompleto(pedidoId, req.auth.id)
   if (pedido.id_estado_pedido !== ESTADO.PENDIENTE) throw bad('Solo puedes cancelar pedidos en estado Pendiente.')
-  await tx((conn) => svc.cambiarEstadoPedido(conn, pedido.id_pedido, ESTADO.CANCELADO, { soloCliente: req.auth.id }))
+  await tx((conn) => svc.cambiarEstadoPedido(conn, pedido.id_pedido, ESTADO.CANCELADO, { soloCliente: req.auth.id, motivo: 'Cancelado por el cliente' }))
   res.json(await pedidoCompleto(pedidoId, req.auth.id))
 }))
 

@@ -25,6 +25,7 @@ export const config = {
   // La empresa no cobra IVA: tarifa 0, pero iva e iva_producto se guardan igualmente.
   ivaRate: Number(process.env.IVA_RATE ?? 0),
   uploadDir: process.env.UPLOAD_DIR || 'uploads',
+  receiptUploadDir: process.env.RECEIPT_UPLOAD_DIR || 'private-uploads/receipts',
   // Carpeta del frontend compilado (npm run build en nexacore-react). Si existe, la API también sirve la web.
   webDist: process.env.WEB_DIST || new URL('../../nexacore-react/dist', import.meta.url),
 }

@@ -10,6 +10,9 @@
 // =====================================================================
 import { lineasPedido, lineasCompra, productoDe, categoriaDe, clienteDe, nombreCompleto, codigoPedido, totalPedido } from './db.js'
 
+// Compras que ya sumaron existencias (las Pendientes o En tránsito del móvil aún no; las Anuladas no cuentan).
+const compraConStock = (c) => c.estado === 'Registrada' || c.estado === 'Recibida'
+
 const ESTADOS_VENTA = [2, 3]
 const valor = (l) => l.cantidad * l.precio_unitario
 const inicioDia = (f) => new Date(f.getFullYear(), f.getMonth(), f.getDate())
@@ -59,7 +62,7 @@ export function calcularDashboard(s, ahora = new Date()) {
     const fin = new Date(d.getFullYear(), d.getMonth() + 1, 1)
     const enMes = (f) => new Date(f) >= d && new Date(f) < fin
     const ventas = ingresosDe(pedidosVenta.filter((p) => enMes(p.fecha_pedido)))
-    const compras = suma(s.compra.filter((c) => c.estado !== 'Anulada' && enMes(c.fecha_compra)).flatMap((c) => lineasCompra(s, c.id_compra)).map(valor))
+    const compras = suma(s.compra.filter((c) => compraConStock(c) && enMes(c.fecha_compra)).flatMap((c) => lineasCompra(s, c.id_compra)).map(valor))
     ventasCompras.push({ mes: MESES[d.getMonth()], ventas, compras, actual: m === 0 })
   }
 
@@ -117,7 +120,7 @@ export function calcularDashboard(s, ahora = new Date()) {
   }).sort((a, b) => b.ingresos - a.ingresos)
 
   // Compras por proveedor (90 días)
-  const compras90 = enRango(s.compra.filter((c) => c.estado !== 'Anulada'), 'fecha_compra', haceDias(ahora, 89))
+  const compras90 = enRango(s.compra.filter(compraConStock), 'fecha_compra', haceDias(ahora, 89))
   const totalCompras90 = suma(compras90.flatMap((c) => lineasCompra(s, c.id_compra)).map(valor))
   const proveedores = s.proveedor.map((pv) => {
     const lista = compras90.filter((c) => c.id_proveedor === pv.id_proveedor)

@@ -57,6 +57,7 @@ export function Button({ children, kind = 'primary', onClick, disabled, classNam
 // ---------- Estados ----------
 const descripcionPedido = {
   Pendiente: 'Recibimos tu pedido y está en validación',
+  Aprobada: 'Verificamos tu pago y aprobamos el pedido',
   'En proceso': 'Tu pedido se está preparando y despachando',
   Entregado: 'Tu pedido fue entregado',
   Cancelado: 'Este pedido fue cancelado',
@@ -80,7 +81,7 @@ export function StatusBadge({ label }) {
 }
 
 export function ProgressLine({ actual, tipo = 'pedido' }) {
-  const pasos = tipo === 'pedido' ? ['Pendiente', 'En proceso', 'Entregado'] : ['Pendiente', 'En proceso', 'Finalizada']
+  const pasos = tipo === 'pedido' ? ['Pendiente', 'Aprobada', 'En proceso', 'Entregado'] : ['Pendiente', 'En proceso', 'Finalizada']
   const textos = tipo === 'pedido' ? descripcionPedido : descripcionDevolucion
   const indice = pasos.indexOf(actual)
   return (

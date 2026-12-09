@@ -86,14 +86,11 @@ for (const [modulo, acciones] of Object.entries(PERMISOS_VALIDOS)) {
   await grant(1, modulo, acciones)
 }
 
-const rol2Count = await q('SELECT COUNT(*)::int AS n FROM rol_permiso WHERE id_rol = 2')
-if (rol2Count.rows[0].n === 0) {
-  await grant(2, 'Dashboard', ['Consultar'])
-  await grant(2, 'Productos', ['Consultar'])
-  await grant(2, 'Clientes', ['Consultar', 'Crear', 'Editar', 'Historial de compras'])
-  await grant(2, 'Pedidos', ['Consultar', 'Crear', 'Editar', 'Cambiar estado'])
-  await grant(2, 'Devoluciones', ['Consultar', 'Crear'])
-}
+await grant(2, 'Dashboard', ['Consultar'])
+await grant(2, 'Productos', ['Consultar'])
+await grant(2, 'Clientes', ['Consultar', 'Crear', 'Editar', 'Historial de compras'])
+await grant(2, 'Pedidos', ['Consultar', 'Crear', 'Editar', 'Cambiar estado'])
+await grant(2, 'Devoluciones', ['Consultar', 'Crear'])
 
 const crearUsuario = async (id_rol, doc, nombre, apellido, correo, password) => {
   const msg = checkPassword(password)
@@ -121,6 +118,7 @@ await crearUsuario(
   adminEmail,
   process.env.ADMIN_PASSWORD || 'Admin2026*'
 )
+await q("UPDATE usuario SET telefono = '3001234567' WHERE correo = $1 AND telefono IS NULL", [adminEmail])
 console.log(`Datos base listos. Administrador: ${adminEmail}`)
 
 // Las tablas usan SERIAL: tras insertar ids fijos (estados, roles) se ajustan las secuencias
@@ -131,6 +129,7 @@ for (const [tabla, campo] of [['estado_pedido', 'id_estado_pedido'], ['rol', 'id
 
 if (demo) {
   await crearUsuario(2, '1037000002', 'Carlos', 'Ríos', 'carlos@nexacore.co', 'Vendedor2026*')
+  await q("UPDATE usuario SET id_rol = 2 WHERE correo = 'carlos@nexacore.co' AND estado = 'Activo' AND id_rol <> 2")
 
   const existeCliente = await q('SELECT id_cliente FROM cliente WHERE correo = $1', ['cliente@nexacore.co'])
   if (existeCliente.rowCount === 0) {
@@ -176,6 +175,9 @@ if (demo) {
     ['7701020011', 'Batería externa 20.000 mAh', 'Energía', 189900, 125000, 6, 30, 9, 'Bateria_externa_20000_mAh.png', 'Power bank de alta capacidad con dos puertos de salida.'],
     ['7701020012', 'Cargador inalámbrico 15W', 'Cargadores', 69900, 40000, 10, 40, 0, 'Cargador_inalambrico_15W.png', 'Base de carga inalámbrica Qi de 15W.'],
     ['7701020013', 'Hub USB-C 6 en 1', 'Periféricos', 139900, 90000, 8, 30, 7, 'Hub USB-C 6 en 1.jpeg', 'Hub con HDMI 4K, USB 3.0 y lector de tarjetas.'],
+    ['7701020014', 'Batería externa portátil', 'Energía', 99900, 60000, 5, 30, 0, 'Bateria_externa_portatil.png', 'Batería externa portátil compacta para cargar dispositivos móviles.'],
+    ['7701020015', 'Audífonos de diadema inalámbricos', 'Audio', 149900, 95000, 5, 30, 0, 'Audifonos_de_diademas_inalambricos.png', 'Audífonos inalámbricos tipo diadema con micrófono integrado.'],
+    ['7701020016', 'Audífonos inalámbricos TWS', 'Audio', 99900, 58000, 5, 30, 0, 'Audifonos_inalambricos_TWS.png', 'Audífonos true wireless con estuche de carga.'],
   ]
 
   const unidades = new Map()
@@ -217,7 +219,7 @@ if (demo) {
   // Pedidos de ejemplo del cliente demo: uno Entregado, uno En proceso y uno Pendiente.
   const pedidosCount = await q('SELECT COUNT(*)::int AS n FROM pedido')
   if (pedidosCount.rows[0].n === 0) {
-    const cliente = (await q('SELECT id_cliente, direccion, municipio FROM cliente WHERE correo = $1', ['cliente@nexacore.co'])).rows[0]
+    const cliente = (await q('SELECT id_cliente, direccion, departamento, municipio FROM cliente WHERE correo = $1', ['cliente@nexacore.co'])).rows[0]
     const vendedor = (await q('SELECT id_usuario FROM usuario WHERE correo = $1', ['carlos@nexacore.co'])).rows[0]
     const ids = [...unidades.keys()]
     const ejemplos = [
@@ -231,8 +233,11 @@ if (demo) {
           id_cliente: cliente.id_cliente,
           id_usuario: vendedor.id_usuario,
           direccion_envio: `${cliente.direccion}, ${cliente.municipio}`,
+          departamento: cliente.departamento,
+          municipio: cliente.municipio,
           metodo_pago: e.metodo_pago,
           items: e.items,
+          origen: 'Tienda virtual',
         })
         for (const estado of e.estados) await svc.cambiarEstadoPedido(client, id, estado)
       })

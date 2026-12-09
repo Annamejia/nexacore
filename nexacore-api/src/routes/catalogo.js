@@ -5,8 +5,10 @@ import path from 'node:path'
 import { Router } from 'express'
 import multer from 'multer'
 import { requireCan } from '../auth.js'
+import { guardarArchivo } from '../comprobantes.js'
 import { config } from '../config.js'
-import { one, pool, query } from '../db.js'
+import { one, pool, query, tx } from '../db.js'
+import * as svc from '../services.js'
 import { PRODUCTO_SELECT, productoConFotos } from '../queries.js'
 import { bad, conflict, need, notFound, num, text, wrap } from '../util.js'
 
@@ -134,22 +136,54 @@ router.get(
   })
 )
 
-// existencia_actual NO se envía ni se edita: solo cambia con compras, pedidos y devoluciones.
+// existencia_actual no se edita: cambia con compras, pedidos, devoluciones y el inventario ciego.
+// Al registrar se admite existencia_inicial (opcional, el aplicativo móvil la pide) y queda en el kárdex.
 router.post(
   '/productos',
   requireCan(['Productos', 'Crear']),
   wrap(async (req, res) => {
     const d = datosProducto(req.body)
-    const r = await pool.query(
-      `INSERT INTO producto (
-         id_categoria, codigo_barra, nombre, descripcion,
-         stock_min, stock_max, existencia_actual, precio_compra, precio_venta, estado
-       )
-       VALUES ($1, $2, $3, $4, $5, $6, 0, $7, $8, $9)
-       RETURNING id_producto`,
-      [d.id_categoria, d.codigo_barra, d.nombre, d.descripcion, d.stock_min, d.stock_max, d.precio_compra, d.precio_venta, d.estado]
-    )
-    res.status(201).json(await productoConFotos(r.rows[0].id_producto))
+    const inicial = req.body.existencia_inicial === undefined || req.body.existencia_inicial === '' ? 0 : num(req.body.existencia_inicial)
+    if (!Number.isInteger(inicial) || inicial < 0) throw bad('Las existencias iniciales deben ser un entero de cero en adelante.')
+    const id = await tx(async (conn) => {
+      const r = await conn.query(
+        `INSERT INTO producto (
+           id_categoria, codigo_barra, nombre, descripcion,
+           stock_min, stock_max, existencia_actual, precio_compra, precio_venta, estado
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         RETURNING id_producto`,
+        [d.id_categoria, d.codigo_barra, d.nombre, d.descripcion, d.stock_min, d.stock_max, inicial, d.precio_compra, d.precio_venta, d.estado]
+      )
+      const nuevo = r.rows[0].id_producto
+      if (inicial > 0) await svc.registrarMovimiento(conn, nuevo, 'Entrada', inicial, 'Registro inicial del producto')
+      return nuevo
+    })
+    res.status(201).json(await productoConFotos(id))
+  })
+)
+
+// Inventario ciego. Body: { items: [{ id_producto, contado }] } → ajusta y devuelve las diferencias aplicadas.
+router.post(
+  '/productos/inventario-ciego',
+  requireCan(['Productos', 'Editar']),
+  wrap(async (req, res) => {
+    const ajustes = await tx((conn) => svc.ajustarInventario(conn, req.body?.items))
+    res.json({ ajustes })
+  })
+)
+
+// Kárdex del producto (entradas, salidas y ajustes), del más reciente al más antiguo.
+router.get(
+  '/productos/:id/movimientos',
+  requireCan(verProductos),
+  wrap(async (req, res) => {
+    res.json(await query(
+      `SELECT m.*, CONCAT_WS(' ', u.primer_nombre, u.primer_apellido) AS usuario
+         FROM movimiento_inventario m LEFT JOIN usuario u ON u.id_usuario = m.id_usuario
+        WHERE m.id_producto = $1 ORDER BY m.fecha DESC, m.id_movimiento DESC`,
+      [num(req.params.id)]
+    ))
   })
 )
 
@@ -208,6 +242,7 @@ router.post(
       fs.unlink(req.file.path, () => {})
       throw notFound('El producto no existe.')
     }
+    await guardarArchivo(req.file.filename, req.file.mimetype, await fs.promises.readFile(req.file.path), true)
     await pool.query(
       'INSERT INTO galeria_fotos (id_producto, url_imagen, texto_alternativo) VALUES ($1, $2, $3)',
       [req.params.id, `/uploads/${req.file.filename}`, (text(req.body.texto_alternativo) || producto.nombre).slice(0, 150)]
@@ -226,7 +261,10 @@ router.delete(
     )
     if (!foto) throw notFound('La foto no existe.')
     await pool.query('DELETE FROM galeria_fotos WHERE id_galeria_fotos = $1', [foto.id_galeria_fotos])
-    if (foto.url_imagen.startsWith('/uploads/')) fs.unlink(path.join(config.uploadDir, path.basename(foto.url_imagen)), () => {})
+    if (foto.url_imagen.startsWith('/uploads/')) {
+      fs.unlink(path.join(config.uploadDir, path.basename(foto.url_imagen)), () => {})
+      await pool.query('DELETE FROM archivo WHERE nombre = $1', [path.basename(foto.url_imagen)])
+    }
     res.status(204).end()
   })
 )

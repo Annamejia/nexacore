@@ -47,8 +47,16 @@ export function mergeLines(items) {
     if (!Number.isInteger(cantidad) || cantidad <= 0) throw bad('Las cantidades deben ser enteros mayores a cero.')
     const precio = item.precio_unitario === undefined ? undefined : num(item.precio_unitario)
     if (precio !== undefined && !(precio >= 0)) throw bad('El precio unitario no puede ser negativo.')
+    // iva_pct (opcional, 0 a 1): tarifa de IVA de la línea en compras del aplicativo móvil (19 %, 5 % o 0 %).
+    const ivaPct = item.iva_pct === undefined || item.iva_pct === null ? undefined : num(item.iva_pct)
+    if (ivaPct !== undefined && !(ivaPct >= 0 && ivaPct <= 1)) throw bad('La tarifa de IVA no es válida.')
     const prev = map.get(id)
-    map.set(id, { id_producto: id, cantidad: (prev?.cantidad ?? 0) + cantidad, precio_unitario: precio ?? prev?.precio_unitario })
+    map.set(id, {
+      id_producto: id,
+      cantidad: (prev?.cantidad ?? 0) + cantidad,
+      precio_unitario: precio ?? prev?.precio_unitario,
+      ...((ivaPct ?? prev?.iva_pct) !== undefined && { iva_pct: ivaPct ?? prev?.iva_pct }),
+    })
   }
   return [...map.values()].sort((a, b) => a.id_producto - b.id_producto)
 }
