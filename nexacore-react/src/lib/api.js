@@ -43,3 +43,24 @@ export async function apiRequest(endpoint, { method = 'GET', body, headers = {} 
   }
   return data
 }
+
+export async function apiBlobRequest(endpoint) {
+  const token = getToken()
+  let response
+  try {
+    response = await fetch(`${API_BASE}${endpoint}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+  } catch {
+    throw new Error('No se pudo conectar con el servidor. Verifica que la API esté encendida (npm run dev en nexacore-api).')
+  }
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null)
+    if (response.status === 401 && token) clearToken()
+    const error = new Error(data?.error || data?.message || `Error ${response.status}`)
+    error.status = response.status
+    throw error
+  }
+  return response.blob()
+}

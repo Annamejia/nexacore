@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import Image from '../../components/Image'
 import { Icon, Brand, Button, StatusBadge, Pagination, SectionTitle, FormBlock, money, useAviso } from '../../components/ui'
-import { categoriaDe, fotosProducto, imagenPrincipal, nivelStock, totales, guardarPedido, codigoPedido, nombreCompleto, METODOS_PAGO_LINEA, IVA_POR_DEFECTO } from '../../lib/db.js'
+import { categoriaDe, fotosProducto, imagenPrincipal, nivelStock, totales, guardarPedido, subirComprobantePedido, codigoPedido, nombreCompleto, METODOS_PAGO_LINEA, IVA_POR_DEFECTO } from '../../lib/db.js'
 
 // Productos activos con los campos que usa la tienda + unidades vendidas (para "más populares")
 export function catalogo(s) {
@@ -133,7 +133,7 @@ export function ProductCard({ producto, onDetail, onAdd }) {
 export function Home({ s, go, add, abrirProducto }) {
   const productos = useMemo(() => catalogo(s), [s])
   const destacados = [...productos].sort((a, b) => b.vendidas - a.vendidas).slice(0, 4)
-  const portada = destacados[0] || productos[0]
+  const portada = productos.find((p) => p.nombre.toLowerCase().includes('nexacore pro')) || destacados[0] || productos[0]
   const categorias = s.categoria
     .map((c) => ({ ...c, representante: productos.find((p) => p.id_categoria === c.id_categoria), cantidad: productos.filter((p) => p.id_categoria === c.id_categoria).length }))
     .filter((c) => c.representante)
@@ -161,7 +161,7 @@ export function Home({ s, go, add, abrirProducto }) {
             <div className="hero-glow" />
             <Image src={portada.imagen} alt={portada.nombre} width={720} height={560} priority />
             <div className="floating-card floating-top">
-              <span>Más vendido</span>
+              <span>NexaCore Pro</span>
               <strong>{money(portada.precio_venta)}</strong>
             </div>
             <div className="floating-card floating-bottom">
@@ -437,6 +437,23 @@ export function Checkout({ s, cliente, carrito, setCarrito, go, abrirPedido }) {
   const [direccion, setDireccion] = useState(`${cliente.direccion}, ${cliente.municipio}`)
   const [errorDireccion, setErrorDireccion] = useState('')
   const [pedido, setPedido] = useState(null)
+  const [archivoComprobante, setArchivoComprobante] = useState(null)
+  const [comprobanteSubido, setComprobanteSubido] = useState(false)
+  const [subiendoComprobante, setSubiendoComprobante] = useState(false)
+  const [errorComprobante, setErrorComprobante] = useState('')
+  const enviarComprobante = async () => {
+    if (!archivoComprobante) return
+    setSubiendoComprobante(true)
+    try {
+      const r = await subirComprobantePedido(pedido.id, archivoComprobante)
+      if (!r.ok) return setErrorComprobante(r.mensaje)
+      setArchivoComprobante(null)
+      setComprobanteSubido(true)
+      aviso('Comprobante enviado al administrador.')
+    } finally {
+      setSubiendoComprobante(false)
+    }
+  }
 
   if (pedido)
     return (
@@ -447,6 +464,39 @@ export function Checkout({ s, cliente, carrito, setCarrito, go, abrirPedido }) {
         <p>Tu pedido <strong>{codigoPedido(pedido.id)}</strong> fue registrado correctamente.</p>
         <div className="confirmation-status"><StatusBadge label="Pendiente" /><span>Recibimos tu pedido y está en validación.</span></div>
         <div className="confirmation-card"><span>Método de pago</span><strong>{pedido.pago} · {money(pedido.total)}</strong><small>Flujo visual: no se realiza ningún cobro real.</small></div>
+        <section className="receipt-upload">
+          <div className="receipt-upload-heading">
+            <Icon name="receipt" size={22} />
+            <div><strong>Adjunta tu comprobante de pago</strong><p>Si ya realizaste el pago fuera de NexaCore, sube aquí el comprobante para que el equipo pueda revisarlo. PDF, JPG o PNG (máx. 5 MB).</p></div>
+          </div>
+          {comprobanteSubido ? (
+            <div className="receipt-upload-success" role="status"><Icon name="check" size={17} /> Comprobante enviado correctamente.</div>
+          ) : (
+            <div className="receipt-upload-controls">
+              <label className="receipt-file-input">
+                <Icon name="upload" size={17} />
+                <span>{archivoComprobante ? archivoComprobante.name : 'Seleccionar archivo'}</span>
+                <input type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" onChange={(e) => {
+                  const archivo = e.target.files?.[0]
+                  e.target.value = ''
+                  setErrorComprobante('')
+                  if (!archivo) return
+                  if (archivo.size > 5 * 1024 * 1024) {
+                    setArchivoComprobante(null)
+                    return setErrorComprobante('El archivo no puede superar los 5 MB.')
+                  }
+                  if (!['application/pdf', 'image/jpeg', 'image/png'].includes(archivo.type)) {
+                    setArchivoComprobante(null)
+                    return setErrorComprobante('Selecciona un archivo PDF, JPG o PNG.')
+                  }
+                  setArchivoComprobante(archivo)
+                }} />
+              </label>
+              <Button disabled={!archivoComprobante || subiendoComprobante} onClick={enviarComprobante}>{subiendoComprobante ? 'Subiendo…' : 'Subir comprobante'}</Button>
+              {errorComprobante && <em className="field-error" role="alert">{errorComprobante}</em>}
+            </div>
+          )}
+        </section>
         <Button onClick={() => abrirPedido(pedido.id)}>Ver estado del pedido</Button>
       </main>
     )

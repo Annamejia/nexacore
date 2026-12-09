@@ -48,7 +48,7 @@ export function Usuarios() {
       </section>
       {modal?.tipo === 'form' && <FormularioUsuario s={s} fila={modal.fila} onClose={() => setModal(null)} avisar={avisar} />}
       {modal?.tipo === 'ver' && (
-        <Modal title="Detalle del usuario" ancho="ancho" onClose={() => setModal(null)} acciones={<Button kind="ghost" onClick={() => setModal(null)}>Cerrar</Button>}>
+        <Modal title="Detalle del usuario" detalle icono="user" descripcion="Información general del usuario registrado en el sistema." ancho="ancho" onClose={() => setModal(null)} acciones={<Button kind="ghost" onClick={() => setModal(null)}>Cerrar</Button>}>
           <Detalle filas={[['Tipo de documento', modal.fila.tipo_documento], ['Número de documento', modal.fila.numero_documento], ['Primer nombre', modal.fila.primer_nombre], ['Segundo nombre', modal.fila.segundo_nombre], ['Primer apellido', modal.fila.primer_apellido], ['Segundo apellido', modal.fila.segundo_apellido], ['Correo', modal.fila.correo], ['Rol', rolDe(modal.fila)], ['Estado', modal.fila.estado]]} />
         </Modal>
       )}

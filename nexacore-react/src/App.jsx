@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useDB } from './lib/useDB.js'
 import { datosDeSesion, guardarSesion, leerSesion, puede } from './lib/auth.js'
-import { recargar } from './lib/db.js'
+import { obtenerEstado, recargar } from './lib/db.js'
 import { Modal, Button, ProveedorAvisos, useAviso } from './components/ui'
 import { Header, Footer, Home, Catalogo, DetalleProducto, Carrito, Checkout, Contacto } from './pages/store/tienda.jsx'
 import { Acceso } from './pages/store/acceso.jsx'
@@ -106,8 +106,21 @@ function Aplicacion() {
     guardarSesion(nuevaSesion)
     setSesion(nuevaSesion)
     setAvisoAcceso('')
+    let destino
+    if (nuevaSesion.perfil === 'cliente') {
+      destino = rawPagina === 'checkout' ? 'checkout' : 'profile'
+    } else {
+      const estadoActual = obtenerEstado()
+      const cuenta = datosDeSesion(estadoActual, nuevaSesion)
+      destino = MENU.find(([, , , permiso]) => puede(estadoActual, cuenta, permiso, 'Consultar'))?.[1]
+      if (!destino) {
+        setPerfilLogin(nuevaSesion.perfil)
+        setAvisoAcceso('Tu sesión fue validada, pero tu usuario no tiene permisos para consultar ningún módulo. Solicita al Administrador que revise tu rol.')
+        go('access')
+        return
+      }
+    }
     avisar('Sesión iniciada correctamente')
-    const destino = rawPagina === 'checkout' && nuevaSesion.perfil === 'cliente' ? 'checkout' : nuevaSesion.perfil === 'cliente' ? 'profile' : 'admin-dashboard'
     go(destino, nuevaSesion.perfil === 'cliente' && destino === 'profile' ? { pestana: 'Mis pedidos' } : {})
   }
   const cerrarSesion = () => {

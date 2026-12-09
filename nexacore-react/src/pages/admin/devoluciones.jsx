@@ -55,7 +55,7 @@ function DetalleDevolucion({ s, id, onClose }) {
   const d = buscarPorId(s.detalle_devolucion, 'id_detalle_devolucion', id)
   const pedido = buscarPorId(s.pedido, 'id_pedido', d.id_pedido)
   return (
-    <Modal title={`Devolución · ${codigoPedido(d.id_pedido)}`} ancho="ancho" onClose={onClose} acciones={<Button kind="ghost" onClick={onClose}>Cerrar</Button>}>
+    <Modal title={`Devolución · ${codigoPedido(d.id_pedido)}`} detalle icono="refresh" descripcion="Información general de la solicitud de devolución." ancho="ancho" onClose={onClose} acciones={<Button kind="ghost" onClick={onClose}>Cerrar</Button>}>
       <Detalle filas={[['Cliente', nombreCompleto(clienteDe(s, pedido.id_cliente))], ['Producto', productoDe(s, d.id_producto)?.nombre], ['Fecha de devolución', fecha(d.fecha_devolucion)], ['Cantidad', d.cantidad], ['Motivo', d.motivo], ['Monto a favor', money(d.monto_favor)], ['Estado', d.estado]]} />
       {d.estado === 'Rechazada' ? <div className="status-alert status-alert-danger"><Icon name="close" /><span><strong>Solicitud rechazada</strong>No cumple las condiciones de devolución.</span></div> : <ProgressLine actual={d.estado} tipo="devolucion" />}
     </Modal>

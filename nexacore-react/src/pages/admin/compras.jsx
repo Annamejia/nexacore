@@ -69,7 +69,7 @@ function DetalleCompra({ s, id, onClose }) {
   const prov = buscarPorId(s.proveedor, 'id_proveedor', c.id_proveedor)
   const t = totalCompra(s, id)
   return (
-    <Modal title={`Compra ${codigoCompra(id)}`} ancho="ancho" onClose={onClose} acciones={<Button kind="ghost" onClick={onClose}>Cerrar</Button>}>
+    <Modal title={`Compra ${codigoCompra(id)}`} detalle icono="cart" descripcion="Resumen de la compra y sus productos registrados." ancho="ancho" onClose={onClose} acciones={<Button kind="ghost" onClick={onClose}>Cerrar</Button>}>
       <Detalle filas={[['Proveedor', prov?.razon_social], ['Documento', `${prov?.tipo_documento} ${prov?.numero_documento}`], ['Fecha de compra', fecha(c.fecha_compra)], ['Estado', c.estado]]} />
       <div className="md-table solo-lectura">
         <div className="md-row md-head"><span>Producto</span><span>Cantidad</span><span>Precio unitario</span><span>IVA %</span><span>Subtotal</span></div>

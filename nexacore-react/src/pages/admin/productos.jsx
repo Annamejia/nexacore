@@ -97,7 +97,7 @@ function DetalleProducto({ s, id, onClose }) {
   const p = s.producto.find((x) => x.id_producto === id)
   const fotos = fotosProducto(s, id)
   return (
-    <Modal title="Detalle del producto" ancho="ancho" onClose={onClose} acciones={<Button kind="ghost" onClick={onClose}>Cerrar</Button>}>
+    <Modal title="Detalle del producto" detalle icono="box" descripcion="Información general del producto registrado en el sistema." ancho="ancho" onClose={onClose} acciones={<Button kind="ghost" onClick={onClose}>Cerrar</Button>}>
       <Detalle filas={[
         ['Código de barras', p.codigo_barra], ['Nombre', p.nombre], ['Categoría', categoriaDe(s, p.id_categoria)?.nombre], ['Estado', p.estado],
         ['Precio de compra', money(p.precio_compra)], ['Precio de venta', money(p.precio_venta)], ['Existencia actual', p.existencia_actual], ['Nivel de stock', nivelStock(p)],

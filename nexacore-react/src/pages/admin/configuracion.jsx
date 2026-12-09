@@ -38,7 +38,7 @@ export function Configuracion() {
       </section>
       {modal?.tipo === 'form' && <FormularioRol fila={modal.fila} onClose={() => setModal(null)} avisar={avisar} />}
       {modal?.tipo === 'ver' && (
-        <Modal title="Detalle del rol" onClose={() => setModal(null)} acciones={<Button kind="ghost" onClick={() => setModal(null)}>Cerrar</Button>}>
+        <Modal title="Detalle del rol" detalle icono="gear" descripcion="Información general del rol registrado en el sistema." onClose={() => setModal(null)} acciones={<Button kind="ghost" onClick={() => setModal(null)}>Cerrar</Button>}>
           <Detalle filas={[['Nombre', modal.fila.nombre], ['Descripción', modal.fila.descripcion], ['Permisos asignados', permisosDelRol(s, modal.fila.id_rol).size]]} />
         </Modal>
       )}

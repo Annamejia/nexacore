@@ -165,7 +165,7 @@ if (demo) {
     ['7701020001', 'Audífonos inalámbricos NexaCore Pro', 'Audio', 289900, 190000, 5, 40, 24, 'Audifonos_inalambricos_NexaCore_Pro.png', 'Audífonos over-ear con Bluetooth 5.3 y cancelación de ruido.'],
     ['7701020002', 'Cargador rápido 20W USB-C', 'Cargadores', 49900, 28000, 15, 60, 12, 'Cargador_de_pared_USB_C_con_cable_USB_C.png', 'Carga rápida de 20W compatible con iPhone, Android y tablets.'],
     ['7701020003', 'Batería externa 10.000 mAh', 'Energía', 129900, 85000, 10, 50, 31, 'Bateria_externa_10000_mAh.png', 'Power bank compacto con salida USB-C y USB-A e indicador LED.'],
-    ['7701020004', 'Mouse inalámbrico ergonómico', 'Periféricos', 79900, 48000, 10, 40, 40, 'Mouse_inalambrico_ergonomico.png', 'Mouse silencioso de 2.4 GHz con sensor de alta precisión.'],
+    ['7701020004', 'Mouse inalámbrico ergonómico', 'Periféricos', 79900, 48000, 10, 40, 40, 'Mouse inalambrico_ergonomico.jpeg', 'Mouse silencioso de 2.4 GHz con sensor de alta precisión.'],
     ['7701020005', 'Audífonos Bluetooth TWS', 'Audio', 119900, 72000, 10, 50, 5, 'Audifonos_Bluetooth_TWS.png', 'Audífonos true wireless con estuche de carga y micrófono integrado.'],
     ['7701020006', 'Cable USB-C a USB-C 1m', 'Cables', 19900, 6000, 25, 100, 18, 'Cable_USB_C_a_USB_C_1_m.png', 'Cable trenzado de 1 metro para carga y datos.'],
     ['7701020007', 'Cable Lightning 1m', 'Cables', 24900, 8000, 20, 100, 64, 'Cable_Lightning_1_m.png', 'Cable Lightning de 1 metro para iPhone y iPad.'],

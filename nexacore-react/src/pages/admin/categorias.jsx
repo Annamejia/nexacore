@@ -45,7 +45,7 @@ export function Categorias() {
       </section>
       {(modal?.tipo === 'crear' || modal?.tipo === 'editar') && <FormularioCategoria fila={modal.fila} onClose={() => setModal(null)} avisar={avisar} />}
       {modal?.tipo === 'ver' && (
-        <Modal title="Detalle de la categoría" onClose={() => setModal(null)} acciones={<Button kind="ghost" onClick={() => setModal(null)}>Cerrar</Button>}>
+        <Modal title="Detalle de la categoría" detalle icono="tag" descripcion="Información general de la categoría registrada en el sistema." onClose={() => setModal(null)} acciones={<Button kind="ghost" onClick={() => setModal(null)}>Cerrar</Button>}>
           <Detalle filas={[['ID', modal.fila.id_categoria], ['Nombre', modal.fila.nombre], ['Productos asociados', modal.fila.productos]]} />
         </Modal>
       )}

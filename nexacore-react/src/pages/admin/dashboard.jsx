@@ -118,53 +118,52 @@ export function Dashboard({ go }) {
         </div>
       )}
 
-      {(visible('ventasCompras') || visible('alertas')) && (
+      {visible('ventasCompras') && (
         <div className="dashboard-row dashboard-row-sales">
-          {visible('ventasCompras') && (
-            <section className="panel dashboard-block dashboard-wide">
-              <Cabecera etiqueta="FLUJO COMERCIAL" titulo="Ventas vs. Compras" periodo="Últimos 6 meses" texto="Ventas: pedidos En proceso o Entregado. Compras: no anuladas." />
-              <div className="dashboard-legend"><span><i className="sales" /> Ventas</span><span><i className="purchases" /> Compras</span></div>
-              <div className="dashboard-grouped-chart">
-                <div className="dashboard-axis">
-                  {[1, 0.75, 0.5, 0.25, 0].map((f) => <span key={f}>{etiquetaEje(maxBarra * f)}</span>)}
-                </div>
-                <div className="dashboard-bar-plot">
-                  {d.ventasCompras.map((m, i) => (
-                    <div className="dashboard-bar-group" key={`${m.mes}${i}`}>
-                      <div>
-                        <i className="dashboard-chart-bar sales dashboard-tooltip" style={{ height: `${(m.ventas / maxBarra) * 100}%` }} data-tip={`Ventas ${money(m.ventas)}`} />
-                        <i className="dashboard-chart-bar purchases dashboard-tooltip" style={{ height: `${(m.compras / maxBarra) * 100}%` }} data-tip={`Compras ${money(m.compras)}`} />
-                      </div>
-                      <span>{m.mes}</span>
-                      {m.actual && <small>mes en curso</small>}
-                    </div>
-                  ))}
-                </div>
+          <section className="panel dashboard-block dashboard-wide">
+            <Cabecera etiqueta="FLUJO COMERCIAL" titulo="Ventas vs. Compras" periodo="Últimos 6 meses" texto="Ventas: pedidos En proceso o Entregado. Compras: no anuladas." />
+            <div className="dashboard-legend"><span><i className="sales" /> Ventas</span><span><i className="purchases" /> Compras</span></div>
+            <div className="dashboard-grouped-chart">
+              <div className="dashboard-axis">
+                {[1, 0.75, 0.5, 0.25, 0].map((f) => <span key={f}>{etiquetaEje(maxBarra * f)}</span>)}
               </div>
-            </section>
-          )}
-          {visible('alertas') && (
-            <section className="panel dashboard-block">
-              <Cabecera etiqueta="PRODUCTOS" titulo="Alertas de stock" periodo="Estado actual" texto="Productos activos en o por debajo del mínimo."
-                accion={<button className="dashboard-link" onClick={() => go('admin-productos')}>Ver productos <Icon name="arrow" size={14} /></button>} />
-              <div className="dashboard-stock-list">
-                {d.alertas.length === 0 && <Vacio texto="Ningún producto está en alerta." />}
-                {d.alertas.map((a) => {
-                  const tono = a.pct <= 50 ? 'critical' : a.pct < 100 ? 'warning' : 'limit'
-                  return (
-                    <div className="dashboard-stock-row" key={a.id}>
-                      <div><strong>{a.nombre}</strong><span>Existencia {a.existencia} · Mínimo {a.minimo}</span></div>
-                      <b className={tono}>{a.pct}%</b>
-                      <div className={`dashboard-stock-track dashboard-tooltip ${tono}`} data-tip={`${a.existencia} unidades · ${a.pct}% del mínimo`}>
-                        <i style={{ width: `${Math.min(a.pct, 100)}%` }} /><em aria-label={`Stock mínimo: ${a.minimo}`} />
-                      </div>
+              <div className="dashboard-bar-plot">
+                {d.ventasCompras.map((m, i) => (
+                  <div className="dashboard-bar-group" key={`${m.mes}${i}`}>
+                    <div>
+                      <i className="dashboard-chart-bar sales dashboard-tooltip" style={{ height: `${(m.ventas / maxBarra) * 100}%` }} data-tip={`Ventas ${money(m.ventas)}`} />
+                      <i className="dashboard-chart-bar purchases dashboard-tooltip" style={{ height: `${(m.compras / maxBarra) * 100}%` }} data-tip={`Compras ${money(m.compras)}`} />
                     </div>
-                  )
-                })}
+                    <span>{m.mes}</span>
+                    {m.actual && <small>mes en curso</small>}
+                  </div>
+                ))}
               </div>
-            </section>
-          )}
+            </div>
+          </section>
         </div>
+      )}
+
+      {visible('alertas') && (
+        <section className="panel dashboard-block dashboard-stock-alerts">
+          <Cabecera etiqueta="PRODUCTOS" titulo="Alertas de stock" periodo="Estado actual" texto="Productos activos en o por debajo del mínimo."
+            accion={<button className="dashboard-link" onClick={() => go('admin-productos')}>Ver productos <Icon name="arrow" size={14} /></button>} />
+          <div className="dashboard-stock-list">
+            {d.alertas.length === 0 && <Vacio texto="Ningún producto está en alerta." />}
+            {d.alertas.map((a) => {
+              const tono = a.pct <= 50 ? 'critical' : a.pct < 100 ? 'warning' : 'limit'
+              return (
+                <div className="dashboard-stock-row" key={a.id}>
+                  <div><strong>{a.nombre}</strong><span>Existencia {a.existencia} · Mínimo {a.minimo}</span></div>
+                  <b className={tono}>{a.pct}%</b>
+                  <div className={`dashboard-stock-track dashboard-tooltip ${tono}`} data-tip={`${a.existencia} unidades · ${a.pct}% del mínimo`}>
+                    <i style={{ width: `${Math.min(a.pct, 100)}%` }} /><em aria-label={`Stock mínimo: ${a.minimo}`} />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
       )}
 
       {(visible('top') || visible('estados')) && (
