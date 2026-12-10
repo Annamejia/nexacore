@@ -232,3 +232,13 @@ CREATE TABLE intento_login (
     fallos INTEGER NOT NULL DEFAULT 0,
     bloqueado_hasta TIMESTAMP
 );
+
+-- Pedidos de la tienda virtual: el stock se descuenta cuando el administrador los aprueba,
+-- no al registrarlos. Los pedidos que ya existían ya habían descontado su stock (TRUE).
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS stock_descontado BOOLEAN NOT NULL DEFAULT TRUE;
+
+-- Mismos estados de compra en la web y en el móvil: Pendiente → En tránsito → Recibida (o Anulada).
+-- Las compras que la web registraba como "Registrada" ya habían cargado su stock: quedan Recibidas.
+UPDATE compra_producto cp SET cantidad_recibida = cp.cantidad
+  FROM compra c WHERE c.id_compra = cp.id_compra AND c.estado = 'Registrada' AND cp.cantidad_recibida IS NULL;
+UPDATE compra SET estado = 'Recibida', fecha_recepcion = COALESCE(fecha_recepcion, fecha_compra) WHERE estado = 'Registrada';

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'models.dart';
 
 /// Error devuelto por la API (mensaje listo para mostrar al usuario).
@@ -62,7 +63,9 @@ class Api {
       ..headers.addAll(authHeaders)
       ..fields.addAll(fields)
       ..files.add(http.MultipartFile.fromBytes(campo, archivo.bytes,
-          filename: archivo.nombre));
+          filename: archivo.nombre,
+          // Sin el tipo, el archivo viaja como application/octet-stream.
+          contentType: MediaType.parse(archivo.mime)));
     return _run(() => req.send());
   }
 

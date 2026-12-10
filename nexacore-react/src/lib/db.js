@@ -335,10 +335,14 @@ export const cambiarEstadoProveedor = (id) =>
   operacion(() => apiRequest(`/proveedores/${id}/estado`, { method: 'PATCH', body: { estado: buscarPorId(estado.proveedor, 'id_proveedor', id)?.estado === 'Activo' ? 'Inactivo' : 'Activo' } }))
 
 // ---------- Compras (Maestro/Detalle: Compra + Compra_Producto) ----------
-// datos = { id_compra?, id_proveedor, fecha_compra, lineas:[{id_producto,cantidad,precio_unitario}] }
+// Estados (los mismos del aplicativo móvil): Pendiente → En tránsito → Recibida, o Anulada.
+// El stock entra solo cuando la compra queda Recibida.
+export const ESTADOS_COMPRA = ['Pendiente', 'En tránsito', 'Recibida', 'Anulada']
+// datos = { id_compra?, id_proveedor, fecha_compra, pendiente?, lineas:[{id_producto,cantidad,precio_unitario}] }
 export const guardarCompra = (datos) =>
   operacion(async () => {
     const body = {
+      pendiente: !!datos.pendiente,
       id_proveedor: Number(datos.id_proveedor),
       fecha_compra: datos.fecha_compra || new Date().toISOString(),
       items: datos.lineas.map((l) => ({ id_producto: Number(l.id_producto), cantidad: Number(l.cantidad), precio_unitario: Number(l.precio_unitario) })),
@@ -348,7 +352,12 @@ export const guardarCompra = (datos) =>
       : await apiRequest('/compras', { method: 'POST', body })
     return r.id_compra
   })
-export const anularCompra = (id) => operacion(() => apiRequest(`/compras/${id}/anular`, { method: 'POST' }))
+export const anularCompra = (id, motivo) => operacion(() => apiRequest(`/compras/${id}/anular`, { method: 'POST', body: { motivo } }))
+export const marcarCompraEnTransito = (id) =>
+  operacion(() => apiRequest(`/compras/${id}/estado`, { method: 'PATCH', body: { estado: 'En tránsito' } }))
+// items: [{ id_producto, cantidad_recibida }] — la novedad es obligatoria si algo difiere de lo pedido.
+export const recepcionarCompra = (id, items, novedad) =>
+  operacion(() => apiRequest(`/compras/${id}/recepcion`, { method: 'POST', body: { items, novedad } }))
 
 // ---------- Pedidos (Maestro/Detalle: Pedido + Detalle_Pedido) ----------
 // Un pedido cubre la compra en línea del cliente Y la venta en mostrador
@@ -357,7 +366,7 @@ export const anularCompra = (id) => operacion(() => apiRequest(`/compras/${id}/a
 const TRANSICIONES = { 1: [5, 2, 4], 5: [2, 4], 2: [3, 4], 3: [], 4: [] }
 export const transicionesPedido = (id_estado) => TRANSICIONES[id_estado] || []
 // Camino de estados para llegar del actual al pedido, siguiendo el orden del flujo
-const ORDEN_ESTADOS = [1, 5, 2, 3]
+export const ORDEN_ESTADOS = [1, 5, 2, 3]
 const caminoEstados = (desde, hasta) => {
   const i = ORDEN_ESTADOS.indexOf(desde)
   const j = ORDEN_ESTADOS.indexOf(hasta)

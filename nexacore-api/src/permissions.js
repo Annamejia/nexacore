@@ -33,6 +33,6 @@ export const ESTADOS_PEDIDO = [
 // Flujo: Pendiente → Aprobada → En proceso → Entregado (Finalizada en el móvil); Cancelado mientras no esté entregado.
 export const ESTADO = { PENDIENTE: 1, EN_PROCESO: 2, ENTREGADO: 3, CANCELADO: 4, APROBADA: 5 }
 export const ORIGENES_PEDIDO = ['Tienda virtual', 'App móvil', 'Panel web']
-export const ESTADOS_COMPRA = ['Pendiente', 'En tránsito', 'Recibida', 'Registrada', 'Anulada']
+export const ESTADOS_COMPRA = ['Pendiente', 'En tránsito', 'Recibida', 'Anulada']
 export const ESTADOS_DEVOLUCION = ['Pendiente', 'En proceso', 'Finalizada', 'Rechazada']
 export const METODOS_PAGO = ['Efectivo', 'PSE', 'Nequi', 'Tarjeta de crédito']

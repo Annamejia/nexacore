@@ -226,9 +226,21 @@ const upload = multer({
     destination: config.uploadDir,
     filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, '')}`),
   }),
-  limits: { fileSize: 3 * 1024 * 1024, files: 1 },
-  fileFilter: (_req, file, cb) => (/^image\/(jpeg|png|webp|gif)$/.test(file.mimetype) ? cb(null, true) : cb(bad('Solo se permiten imágenes JPG, PNG, WEBP o GIF.'))),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  // El tipo que declara el navegador o el teléfono no siempre es fiable (a veces llega como
+  // application/octet-stream): se acepta y luego se revisa el contenido real del archivo.
+  fileFilter: (_req, file, cb) => (/^(image\/|application\/octet-stream$)/.test(file.mimetype) ? cb(null, true) : cb(bad(FORMATOS_FOTO))),
 })
+const FORMATOS_FOTO = 'Formato de imagen no permitido. Usa JPG, PNG, WEBP o GIF (máximo 5 MB).'
+
+// Reconoce el formato por los primeros bytes del archivo.
+function tipoImagen(b) {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return ['image/jpeg', '.jpg']
+  if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return ['image/png', '.png']
+  if (b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP') return ['image/webp', '.webp']
+  if (/^GIF8[79]a$/.test(b.subarray(0, 6).toString('latin1'))) return ['image/gif', '.gif']
+  return null
+}
 
 // POST /api/productos/:id/fotos   (multipart: campo "foto", opcional "texto_alternativo")
 router.post(
@@ -237,15 +249,24 @@ router.post(
   upload.single('foto'),
   wrap(async (req, res) => {
     if (!req.file) throw bad('Adjunta una imagen en el campo "foto".')
+    const contenido = await fs.promises.readFile(req.file.path)
+    const tipo = tipoImagen(contenido)
+    if (!tipo) {
+      fs.unlink(req.file.path, () => {})
+      throw bad(FORMATOS_FOTO)
+    }
     const producto = await one('SELECT nombre FROM producto WHERE id_producto = $1', [req.params.id])
     if (!producto) {
       fs.unlink(req.file.path, () => {})
       throw notFound('El producto no existe.')
     }
-    await guardarArchivo(req.file.filename, req.file.mimetype, await fs.promises.readFile(req.file.path), true)
+    // El nombre guardado lleva la extensión del formato real (así el navegador muestra bien la foto).
+    const nombre = `${path.basename(req.file.filename, path.extname(req.file.filename))}${tipo[1]}`
+    if (nombre !== req.file.filename) await fs.promises.rename(req.file.path, path.join(config.uploadDir, nombre))
+    await guardarArchivo(nombre, tipo[0], contenido, true)
     await pool.query(
       'INSERT INTO galeria_fotos (id_producto, url_imagen, texto_alternativo) VALUES ($1, $2, $3)',
-      [req.params.id, `/uploads/${req.file.filename}`, (text(req.body.texto_alternativo) || producto.nombre).slice(0, 150)]
+      [req.params.id, `/uploads/${nombre}`, (text(req.body.texto_alternativo) || producto.nombre).slice(0, 150)]
     )
     res.status(201).json(await productoConFotos(req.params.id))
   })

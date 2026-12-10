@@ -10,8 +10,8 @@
 // =====================================================================
 import { lineasPedido, lineasCompra, productoDe, categoriaDe, clienteDe, nombreCompleto, codigoPedido, totalPedido } from './db.js'
 
-// Compras que ya sumaron existencias (las Pendientes o En tránsito del móvil aún no; las Anuladas no cuentan).
-const compraConStock = (c) => c.estado === 'Registrada' || c.estado === 'Recibida'
+// Compras que ya sumaron existencias (las Pendientes o En tránsito aún no; las Anuladas no cuentan).
+const compraConStock = (c) => c.estado === 'Recibida'
 
 const ESTADOS_VENTA = [2, 3]
 const valor = (l) => l.cantidad * l.precio_unitario

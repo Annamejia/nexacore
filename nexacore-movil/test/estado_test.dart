@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nexacore_movil/core/models.dart';
 import 'package:nexacore_movil/core/store.dart';
 import 'package:nexacore_movil/screens/pickers.dart';
 
@@ -63,7 +65,8 @@ Map<String, dynamic> estadoDePrueba() => {
           'metodo_pago': 'PSE',
           'iva': '0.00',
           'origen': 'Tienda virtual',
-          'comprobante_pago': 'pedido-11.pdf'
+          'comprobante_pago': 'pedido-11.pdf',
+          'stock_descontado': false
         }
       ],
       'detalle_pedido': [
@@ -150,6 +153,8 @@ void main() {
     expect(web.pendienteAprobacion, isTrue);
     expect(web.tieneComprobante, isTrue);
     expect(s.ventasWebPendientes, 1);
+    expect(web.stockDescontado, isFalse); // se descuenta al aprobarlo
+    expect(pos.stockDescontado, isTrue);
 
     final c = s.compraPorId(4)!;
     expect(c.estado, 'Recibida'); // Registrada (web) → Recibida
@@ -190,5 +195,15 @@ void main() {
     expect(texto, contains('Venta #10'));
     expect(texto, contains('Mouse inalambrico'));
     expect(texto, contains('Laura Gomez'));
+  });
+
+  test('reconoce el formato real de la foto del producto', () {
+    expect(formatoImagen([0xFF, 0xD8, 0xFF, 0xE0])?.$2, 'jpg');
+    expect(formatoImagen([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])?.$2, 'png');
+    expect(formatoImagen([...'RIFF'.codeUnits, 0, 0, 0, 0, ...'WEBP'.codeUnits])?.$2, 'webp');
+    expect(formatoImagen('GIF89a'.codeUnits)?.$2, 'gif');
+    expect(formatoImagen('no es imagen'.codeUnits), isNull);
+    // Una foto sin extensión en el nombre se envía con su tipo real.
+    expect(ArchivoLocal('foto', Uint8List.fromList([0xFF, 0xD8, 0xFF])).mime, 'image/jpeg');
   });
 }

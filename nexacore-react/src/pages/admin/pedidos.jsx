@@ -1,10 +1,11 @@
 // Pedidos — formulario MAESTRO/DETALLE: Pedido (encabezado) + Detalle_Pedido (productos).
 // El pedido cubre la compra en línea Y la venta en mostrador: una "venta" es un pedido en estado
 // En proceso o Entregado. Por eso NO existe un módulo de Ventas separado.
-// Al registrar se RESTA la existencia; al cancelar se devuelve.
+// Al registrar se RESTA la existencia; al cancelar se devuelve. Los pedidos de la tienda virtual
+// restan la existencia cuando se aprueban (Aprobada o En proceso), no al llegar.
 import { useEffect, useState } from 'react'
 import { Modal, Button, Seleccion, Entrada, BarraHerramientas, EncabezadoAdmin, BotonAccion, PieTabla, SinResultados, usePaginacion, Detalle, StatusBadge, ProgressLine, Icon, money, fecha, useAviso } from '../../components/ui'
-import { guardarPedido, cambiarEstadoPedido, asignarResponsablePedido, transicionesPedido, lineasPedido, totalPedido, codigoPedido, estadoPedidoDe, productoDe, clienteDe, nombreCompleto, buscarPorId, METODOS_PAGO, ESTADOS_PEDIDO, IVA_POR_DEFECTO } from '../../lib/db.js'
+import { guardarPedido, cambiarEstadoPedido, asignarResponsablePedido, transicionesPedido, lineasPedido, totalPedido, codigoPedido, estadoPedidoDe, productoDe, clienteDe, nombreCompleto, buscarPorId, METODOS_PAGO, ORDEN_ESTADOS, IVA_POR_DEFECTO } from '../../lib/db.js'
 import { apiBlobRequest } from '../../lib/api.js'
 import { requerido, soloErrores } from '../../lib/validators.js'
 import { useAdmin, EditorLineas, validarLineas } from './comunes.jsx'
@@ -28,7 +29,7 @@ export function Pedidos() {
       <EncabezadoAdmin etiqueta="OPERACIÓN" titulo="Pedidos" descripcion="Pedidos de la tienda en línea y ventas en mostrador. Una venta es un pedido En proceso o Entregado." accion={can('Pedidos', 'Registrar') ? 'Registrar pedido' : null} onAccion={() => setModal({ tipo: 'form' })} />
       <section className="panel listing-panel">
         <BarraHerramientas busqueda={busqueda} setBusqueda={setBusqueda} placeholder="Buscar por número de pedido o cliente...">
-          <select value={estado} onChange={(e) => setEstado(e.target.value)} aria-label="Estado"><option value="">Todos los estados</option>{ESTADOS_PEDIDO.map((e) => <option key={e.id_estado_pedido} value={e.id_estado_pedido}>{e.nombre_estado}</option>)}</select>
+          <select value={estado} onChange={(e) => setEstado(e.target.value)} aria-label="Estado"><option value="">Todos los estados</option>{[...ORDEN_ESTADOS, 4].map((id) => <option key={id} value={id}>{estadoPedidoDe(s, id).nombre_estado}</option>)}</select>
           <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} aria-label="Desde" />
           <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} aria-label="Hasta" />
         </BarraHerramientas>
@@ -92,7 +93,8 @@ export function DetallePedido({ s, id, onClose }) {
   return (
     <Modal title={`Pedido ${codigoPedido(id)}`} detalle icono="truck" descripcion="Resumen del pedido, su estado y los productos asociados." ancho="ancho" onClose={onClose} acciones={<Button kind="ghost" onClick={onClose}>Cerrar</Button>}>
       <Detalle filas={[['Cliente', nombreCompleto(cliente)], ['Documento', `${cliente.tipo_documento} ${cliente.documento}`], ['Fecha del pedido', fecha(p.fecha_pedido)], ['Fecha de entrega', p.fecha_entrega ? fecha(p.fecha_entrega) : 'Sin entregar'],
-        ['Dirección de envío', p.direccion_envio], ['Método de pago', p.metodo_pago], ['Responsable', resp ? nombreCompleto(resp) : 'Sin asignar'], ['Estado', estado]]} />
+        ['Dirección de envío', p.direccion_envio], ['Método de pago', p.metodo_pago], ['Responsable', resp ? nombreCompleto(resp) : 'Sin asignar'], ['Estado', estado],
+        ['Existencias', p.stock_descontado === false ? (estado === 'Cancelado' ? 'No se descontaron' : 'Se descuentan al aprobar el pedido') : 'Descontadas']]} />
       {estado === 'Cancelado' ? <div className="status-alert status-alert-danger"><Icon name="close" /><span><strong>Pedido cancelado</strong></span></div> : <ProgressLine actual={estado} />}
       <div className="md-table solo-lectura">
         <div className="md-row md-head"><span>Producto</span><span>Cantidad</span><span>Precio unitario</span><span>IVA %</span><span>Subtotal</span></div>
@@ -143,7 +145,11 @@ function CambiarEstado({ s, id, datos, onClose, avisar }) {
         <Seleccion label="Nuevo estado" required value={nuevo} onChange={(e) => setNuevo(e.target.value)} placeholder="Selecciona" opciones={permitidos.map((x) => ({ valor: x, texto: estadoPedidoDe(s, x).nombre_estado }))} />
         <Seleccion label="Responsable del pedido" value={responsable} onChange={(e) => setResponsable(e.target.value)} placeholder="Sin asignar" opciones={s.usuario.filter((u) => u.estado === 'Activo').map((u) => ({ valor: u.id_usuario, texto: nombreCompleto(u) }))} />
       </div>
-      {nuevo === '4' && <div className="prototype-note">Al cancelar, las unidades del pedido regresan a la existencia.</div>}
+      {p.stock_descontado === false
+        ? <div className="prototype-note">{nuevo === '4'
+          ? 'Este pedido de la tienda aún no ha descontado existencias: cancelarlo no cambia el stock.'
+          : `Al aprobarlo se descontarán de la existencia ${lineasPedido(s, id).reduce((n, l) => n + l.cantidad, 0)} unidad(es). Si ya no alcanzan, el sistema no lo dejará aprobar.`}</div>
+        : nuevo === '4' && <div className="prototype-note">Al cancelar, las unidades del pedido regresan a la existencia.</div>}
     </Modal>
   )
 }
@@ -178,7 +184,7 @@ function FormularioPedido({ s, datos, id, onClose, avisar }) {
     <Modal title={id ? `Editar pedido ${codigoPedido(id)}` : 'Registrar pedido'} ancho="ancho" onClose={onClose} acciones={<><Button kind="ghost" onClick={onClose}>Cancelar</Button><Button onClick={guardar}>Guardar pedido</Button></>}>
       <div className="form-grid">
         <Seleccion label="Cliente" required value={f.id_cliente} onChange={(e) => cambiar('id_cliente', e.target.value)} opciones={s.cliente.filter((c) => c.estado === 'Activo' || String(c.id_cliente) === f.id_cliente).map((c) => ({ valor: c.id_cliente, texto: `${nombreCompleto(c)} · ${c.documento}` }))} error={errores.id_cliente} />
-        <Seleccion label="Estado inicial" required value={f.id_estado_pedido} onChange={(e) => cambiar('id_estado_pedido', e.target.value)} opciones={ESTADOS_PEDIDO.filter((e) => e.id_estado_pedido !== 4).map((e) => ({ valor: e.id_estado_pedido, texto: e.nombre_estado }))} placeholder="Estado" />
+        <Seleccion label="Estado inicial" required value={f.id_estado_pedido} onChange={(e) => cambiar('id_estado_pedido', e.target.value)} opciones={ORDEN_ESTADOS.map((id) => ({ valor: id, texto: estadoPedidoDe(s, id).nombre_estado }))} />
         <Seleccion label="Método de pago" required value={f.metodo_pago} onChange={(e) => cambiar('metodo_pago', e.target.value)} opciones={METODOS_PAGO.map((m) => ({ valor: m, texto: m }))} error={errores.metodo_pago} />
         <Seleccion label="Responsable" value={f.id_usuario} onChange={(e) => cambiar('id_usuario', e.target.value)} placeholder="Sin asignar" opciones={s.usuario.filter((u) => u.estado === 'Activo').map((u) => ({ valor: u.id_usuario, texto: nombreCompleto(u) }))} />
         <Entrada wide label="Dirección de envío o entrega" required value={f.direccion_envio} onChange={(e) => cambiar('direccion_envio', e.target.value)} error={errores.direccion_envio} />

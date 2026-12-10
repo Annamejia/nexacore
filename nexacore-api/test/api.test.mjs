@@ -34,7 +34,7 @@ try {
   ok('login cliente', cliL.status === 200 && cliL.body.session.kind === 'cliente')
   const bad = await login('cliente@nexacore.co', 'Mala12345*')
   ok('clave incorrecta → 401', bad.status === 401 && /incorrectos/.test(bad.body.error))
-  const unknown = await login('nadie@nexacore.co', 'Mala12345*')
+  const unknown = await login(`nadie${tag}@nexacore.co`, 'Mala12345*')
   ok('no registrado → 401', unknown.status === 401 && /No has sido registrado/.test(unknown.body.error))
   ok('sin token → 401', (await call('GET', '/pedidos')).status === 401)
   ok('token inválido → 401', (await call('GET', '/pedidos', { token: 'xxx' })).status === 401)
@@ -78,6 +78,17 @@ try {
   const served = await fetch(base.replace('/api', '') + foto.body.foto_principal)
   ok('la foto se sirve en /uploads', served.status === 200)
   ok('borrar foto', (await call('DELETE', `/productos/${P}/fotos/${foto.body.fotos[0].id_galeria_fotos}`, { token: A })).status === 204)
+  // JPG y WEBP también se aceptan, aunque el teléfono los envíe como application/octet-stream.
+  const jpg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1])
+  const webp = new TextEncoder().encode('RIFF\x1a\x00\x00\x00WEBPVP8 ')
+  for (const [nombre, bytes, ext] of [['f.jpg', jpg, '.jpg'], ['f.jpeg', jpg, '.jpg'], ['f.webp', webp, '.webp'], ['sin-extension', jpg, '.jpg']]) {
+    const f = new FormData(); f.append('foto', new Blob([bytes], { type: 'application/octet-stream' }), nombre)
+    const r = await call('POST', `/productos/${P}/fotos`, { token: A, form: f })
+    ok(`acepta foto ${nombre} y la guarda como ${ext}`, r.status === 201 && r.body.fotos.at(-1).url_imagen.endsWith(ext))
+    if (r.status === 201) await call('DELETE', `/productos/${P}/fotos/${r.body.fotos.at(-1).id_galeria_fotos}`, { token: A })
+  }
+  const falsa = new FormData(); falsa.append('foto', new Blob(['no es imagen'], { type: 'image/jpeg' }), 'falsa.jpg')
+  ok('rechaza un .jpg que no es imagen', (await call('POST', `/productos/${P}/fotos`, { token: A, form: falsa })).status === 400)
 
   // ---------- proveedor / compras ----------
   const prov = await call('POST', '/proveedores', { token: A, body: { razon_social: `Prov ${tag}`, numero_documento: `9${tag}`, correo: 'p@p.co' } })
@@ -94,7 +105,7 @@ try {
   ok('anular compra revierte', anul.status === 200 && anul.body.estado === 'Anulada' && (await stockDe(P)) === 0)
   ok('anular dos veces → 400', (await call('POST', `/compras/${compra.body.id_compra}/anular`, { token: A })).status === 400)
   await call('POST', '/compras', { token: A, body: { id_proveedor: PV, fecha_compra: '2026-11-03', items: [{ id_producto: P, cantidad: 6, precio_unitario: 1000 }] } })
-  const c2 = (await call('GET', '/compras', { token: A })).body.find((c) => c.estado === 'Registrada' && c.id_proveedor === PV)
+  const c2 = (await call('GET', '/compras', { token: A })).body.find((c) => c.estado === 'Recibida' && c.id_proveedor === PV)
 
   // ---------- pedidos ----------
   const cliId = cliL.body.session.id
@@ -125,7 +136,8 @@ try {
   const detalle = await call('GET', `/tienda/productos/${P}`)
   ok('detalle público sin precio de compra', detalle.status === 200 && !('precio_compra' in detalle.body) && !('codigo_barra' in detalle.body))
   const mio = await call('POST', '/tienda/pedidos', { token: C, body: { direccion_envio: 'Mi casa', metodo_pago: 'PSE', items: [{ id_producto: P, cantidad: 1 }] } })
-  ok('cliente crea su pedido (asignado a un vendedor)', mio.status === 201 && mio.body.id_cliente === cliId && mio.body.id_usuario === vend.body.session.id && (await stockDe(P)) === 1)
+  ok('cliente crea su pedido (asignado a un vendedor) sin descontar stock', mio.status === 201 && mio.body.id_cliente === cliId && mio.body.id_usuario === vend.body.session.id && (await stockDe(P)) === 2)
+  ok('pedido web que supera el stock → 400', (await call('POST', '/tienda/pedidos', { token: C, body: { direccion_envio: 'Mi casa', metodo_pago: 'PSE', items: [{ id_producto: P, cantidad: 3 }] } })).status === 400)
   ok('cliente ve sus pedidos', (await call('GET', '/tienda/mis-pedidos', { token: C })).body.some((p) => p.id_pedido === mio.body.id_pedido))
   const comprobanteForm = new FormData()
   comprobanteForm.append('comprobante', new Blob([png], { type: 'image/png' }), 'recibo.png')
@@ -146,7 +158,16 @@ try {
   ok('API valida el contenido real del archivo', (await call('POST', `/tienda/mis-pedidos/${mio.body.id_pedido}/comprobante`, { token: C, form: firmaInvalida })).status === 400)
   const ajeno = await call('GET', `/tienda/mis-pedidos/${ganador.body.id_pedido}`, { token: (await login(reg.correo, reg.password)).body.token })
   ok('cliente NO ve pedidos ajenos', ajeno.status === 404)
-  ok('cliente cancela su pedido Pendiente', (await call('POST', `/tienda/mis-pedidos/${mio.body.id_pedido}/cancelar`, { token: C })).status === 200 && (await stockDe(P)) === 2)
+  ok('cliente cancela su pedido Pendiente (el stock no cambia)', (await call('POST', `/tienda/mis-pedidos/${mio.body.id_pedido}/cancelar`, { token: C })).status === 200 && (await stockDe(P)) === 2)
+  // Pedido web: el stock se descuenta solo cuando el administrador lo aprueba.
+  const web1 = await call('POST', '/tienda/pedidos', { token: C, body: { direccion_envio: 'Mi casa', metodo_pago: 'Nequi', items: [{ id_producto: P, cantidad: 2 }] } })
+  const web2 = await call('POST', '/tienda/pedidos', { token: C, body: { direccion_envio: 'Mi casa', metodo_pago: 'Nequi', items: [{ id_producto: P, cantidad: 1 }] } })
+  ok('dos pedidos web pendientes no tocan el stock', web1.status === 201 && web2.status === 201 && (await stockDe(P)) === 2)
+  const aprob = await call('PATCH', `/pedidos/${web1.body.id_pedido}/estado`, { token: A, body: { id_estado_pedido: 5 } })
+  ok('aprobar el pedido web descuenta su stock', aprob.status === 200 && aprob.body.estado === 'Aprobada' && (await stockDe(P)) === 0)
+  ok('no se aprueba un pedido web si ya no hay stock', (await call('PATCH', `/pedidos/${web2.body.id_pedido}/estado`, { token: A, body: { id_estado_pedido: 5 } })).status === 400 && (await stockDe(P)) === 0)
+  ok('rechazar un pedido web no aprobado no cambia el stock', (await call('PATCH', `/pedidos/${web2.body.id_pedido}/estado`, { token: A, body: { id_estado_pedido: 4, motivo: 'Rechazada: sin stock' } })).status === 200 && (await stockDe(P)) === 0)
+  ok('cancelar el pedido aprobado devuelve su stock', (await call('PATCH', `/pedidos/${web1.body.id_pedido}/estado`, { token: A, body: { id_estado_pedido: 4 } })).status === 200 && (await stockDe(P)) === 2)
   ok('cliente NO puede devolver un pedido no entregado', (await call('POST', '/tienda/devoluciones', { token: C, body: { id_pedido: mio.body.id_pedido, id_producto: P, cantidad: 1, motivo: 'x' } })).status === 400)
 
   // ---------- devoluciones ----------
@@ -206,13 +227,15 @@ try {
   const rec = await call('POST', `/compras/${pend.body.id_compra}/recepcion`, { token: A, body: { items: [{ id_producto: PM, cantidad_recibida: 7 }], novedad: 'Llegó una unidad menos' } })
   ok('recepción carga lo recibido al stock', rec.status === 200 && rec.body.estado === 'Recibida' && (await stockDe(PM)) === 11)
   ok('no se recepciona dos veces', (await call('POST', `/compras/${pend.body.id_compra}/recepcion`, { token: A, body: {} })).status === 400 && (await stockDe(PM)) === 11)
-  ok('compra Recibida no se anula', (await call('POST', `/compras/${pend.body.id_compra}/anular`, { token: A, body: { motivo: 'x' } })).status === 400)
+  const directa = await call('POST', '/compras', { token: A, body: { id_proveedor: provMovil, fecha_compra: new Date().toISOString().slice(0, 10), items: [{ id_producto: PM, cantidad: 2, precio_unitario: 1100 }] } })
+  ok('compra sin pendiente nace Recibida y suma stock', directa.status === 201 && directa.body.estado === 'Recibida' && (await stockDe(PM)) === 13)
+  ok('anular compra Recibida revierte su stock', (await call('POST', `/compras/${directa.body.id_compra}/anular`, { token: A, body: { motivo: 'Error de digitación' } })).status === 200 && (await stockDe(PM)) === 11)
   const pend2 = await call('POST', '/compras', { token: A, body: { pendiente: true, id_proveedor: provMovil, fecha_compra: new Date().toISOString().slice(0, 10), items: [{ id_producto: PM, cantidad: 3, precio_unitario: 1100 }] } })
   const an = await call('POST', `/compras/${pend2.body.id_compra}/anular`, { token: A, body: { motivo: 'Proveedor sin stock' } })
   ok('anular compra Pendiente con motivo', an.status === 200 && an.body.estado === 'Anulada' && an.body.motivo_anulacion === 'Proveedor sin stock' && (await stockDe(PM)) === 11)
   ok('inventario ciego ajusta', (await call('POST', '/productos/inventario-ciego', { token: A, body: { items: [{ id_producto: PM, contado: 9 }] } })).body.ajustes?.[0]?.diferencia === -2 && (await stockDe(PM)) === 9)
   const kardex = (await call('GET', `/productos/${PM}/movimientos`, { token: A })).body
-  ok('kárdex registra entrada, recepción y ajuste', kardex.length === 3 && kardex[0].tipo === 'Ajuste' && kardex[0].cantidad === -2 && kardex.some((m) => m.tipo === 'Entrada' && m.cantidad === 7))
+  ok('kárdex registra entrada, recepción, compra, anulación y ajuste', kardex.length === 5 && kardex[0].tipo === 'Ajuste' && kardex[0].cantidad === -2 && kardex.some((m) => m.tipo === 'Entrada' && m.cantidad === 7))
   const cliRapido = await call('POST', '/clientes/rapido', { token: A, body: { primer_nombre: 'Pedro', primer_apellido: 'Mora', documento: `55${tag}`, telefono: '3105556677', canal_contacto: 'WhatsApp' } })
   ok('cliente rápido desde el POS', cliRapido.status === 201 && cliRapido.body.canal_contacto === 'WhatsApp')
   ok('cliente rápido: documento repetido → 409', (await call('POST', '/clientes/rapido', { token: A, body: { primer_nombre: 'Otro', documento: `55${tag}`, telefono: '3105556677' } })).status === 409)

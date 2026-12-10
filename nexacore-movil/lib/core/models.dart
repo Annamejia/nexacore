@@ -23,11 +23,33 @@ class ArchivoLocal {
 
   String get extension => nombre.split('.').last.toLowerCase();
   bool get esPdf => extension == 'pdf';
-  String get mime => switch (extension) {
+
+  /// Formato real según el contenido (el nombre del archivo puede no traer extensión).
+  String get mime =>
+      formatoImagen(bytes)?.$1 ??
+      switch (extension) {
         'pdf' => 'application/pdf',
         'png' => 'image/png',
+        'webp' => 'image/webp',
+        'gif' => 'image/gif',
         _ => 'image/jpeg',
       };
+}
+
+/// Reconoce JPG, PNG, WEBP y GIF por sus primeros bytes: devuelve (tipo MIME, extensión).
+(String, String)? formatoImagen(List<int> b) {
+  bool empieza(List<int> firma, [int desde = 0]) =>
+      b.length >= desde + firma.length &&
+      List.generate(firma.length, (i) => b[desde + i] == firma[i]).every((x) => x);
+  if (empieza([0xFF, 0xD8, 0xFF])) return ('image/jpeg', 'jpg');
+  if (empieza([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) {
+    return ('image/png', 'png');
+  }
+  if (empieza('RIFF'.codeUnits) && empieza('WEBP'.codeUnits, 8)) {
+    return ('image/webp', 'webp');
+  }
+  if (empieza('GIF8'.codeUnits)) return ('image/gif', 'gif');
+  return null;
 }
 
 class Producto {
@@ -135,8 +157,8 @@ class Compra {
   bool get esBorrador => id < 0;
   double get total => sumTotal(detalle);
   bool get editable => estado == 'Borrador' || estado == 'Pendiente';
-  bool get anulable =>
-      estado == 'Pendiente' || estado == 'En tránsito' || estado == 'Borrador';
+  /// Igual que en la web: anular una compra Recibida resta del stock lo que ingresó.
+  bool get anulable => estado != 'Anulada';
   bool get recepcionable => estado == 'Pendiente' || estado == 'En tránsito';
 }
 
@@ -204,6 +226,9 @@ class Venta {
   bool get esVentaWeb => origen == 'Tienda virtual';
   bool get tieneComprobante => comprobante != null || comprobanteLocal != null;
   bool get pendienteAprobacion => esVentaWeb && estado == 'Pendiente';
+
+  /// Los pedidos de la tienda virtual descuentan el stock cuando el administrador los aprueba.
+  bool stockDescontado = true;
 }
 
 class AdminUser {

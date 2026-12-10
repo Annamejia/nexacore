@@ -409,7 +409,8 @@ class AppStore extends ChangeNotifier {
         cobrada: estado != 'Cancelada',
       )
         ..responsable = _usuarios[_i(p['id_usuario'])]
-        ..motivoAnulacion = p['motivo_anulacion'] as String?;
+        ..motivoAnulacion = p['motivo_anulacion'] as String?
+        ..stockDescontado = p['stock_descontado'] != false;
       for (final l in lineas) {
         final cant = _i(l['cantidad']);
         final precio = _n(l['precio_unitario']);

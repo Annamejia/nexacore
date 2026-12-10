@@ -72,7 +72,10 @@ export function errorHandler(error, _req, res, _next) {
   if (error?.code === '23503' || error?.code === 'ER_ROW_IS_REFERENCED_2') {
     return res.status(409).json({ error: 'No se puede eliminar: el registro está en uso.' })
   }
-  if (error?.name === 'MulterError') return res.status(400).json({ error: `Archivo no válido: ${error.message}` })
+  if (error?.name === 'MulterError') {
+    const mensaje = error.code === 'LIMIT_FILE_SIZE' ? 'El archivo supera el tamaño máximo de 5 MB.' : `Archivo no válido: ${error.message}`
+    return res.status(400).json({ error: mensaje })
+  }
   if (error?.type === 'entity.parse.failed') return res.status(400).json({ error: 'El cuerpo de la petición no es JSON válido.' })
   console.error(error)
   return res.status(500).json({ error: 'Error interno del servidor.' })

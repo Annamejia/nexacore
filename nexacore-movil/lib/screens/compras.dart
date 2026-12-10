@@ -8,8 +8,7 @@ import 'pickers.dart';
 /// Anulación de compra: motivo obligatorio + confirmación (HU_M24).
 Future<void> anularCompraFlow(BuildContext context, Compra c) async {
   if (!c.anulable) {
-    snack(context, 'Solo se pueden anular compras pendientes o en tránsito.',
-        error: true);
+    snack(context, 'La compra ya está anulada.', error: true);
     return;
   }
   if (c.esBorrador) {
@@ -27,7 +26,9 @@ Future<void> anularCompraFlow(BuildContext context, Compra c) async {
   final motivo = await motivoDialog(context, 'Anular compra #${c.id}');
   if (motivo == null || !context.mounted) return;
   final ok = await confirmDialog(context, '¿Anular la compra?',
-      'La compra no se elimina: queda como "Anulada" con su detalle y el motivo. No sumará existencias.',
+      c.estado == 'Recibida'
+          ? 'La compra queda como "Anulada" con su detalle y el motivo, y se restan del stock las unidades que ingresó. Si esas unidades ya se vendieron, no se podrá anular.'
+          : 'La compra no se elimina: queda como "Anulada" con su detalle y el motivo. Aún no había ingresado mercancía, así que el stock no cambia.',
       ok: 'Anular compra', danger: true);
   if (!ok || !context.mounted) return;
   await guardar(context, () => store.anularCompra(c, motivo),

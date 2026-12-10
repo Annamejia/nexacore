@@ -71,7 +71,7 @@ const descripcionDevolucion = {
 export function StatusBadge({ label }) {
   const peligro = ['Agotado', 'Cancelado', 'Rechazada', 'Anulada', 'Inactivo'].includes(label)
   const alerta = ['Pendiente', 'Stock bajo'].includes(label)
-  const tono = peligro ? 'danger' : alerta ? 'warning' : label === 'En proceso' ? 'info' : 'success'
+  const tono = peligro ? 'danger' : alerta ? 'warning' : ['En proceso', 'En tránsito'].includes(label) ? 'info' : 'success'
   return (
     <span className={`status status-${tono}`}>
       <i />
@@ -231,7 +231,7 @@ export function Modal({ title, children, onClose, ancho, acciones, detalle = fal
 }
 
 // Confirmación para acciones delicadas (anular, cambiar estado, eliminar...)
-export function Confirmar({ title, mensaje, etiqueta = 'Confirmar', peligro, onConfirm, onClose }) {
+export function Confirmar({ title, mensaje, etiqueta = 'Confirmar', peligro, onConfirm, onClose, children }) {
   return (
     <Modal
       title={title}
@@ -244,6 +244,7 @@ export function Confirmar({ title, mensaje, etiqueta = 'Confirmar', peligro, onC
       }
     >
       <p>{mensaje}</p>
+      {children}
     </Modal>
   )
 }

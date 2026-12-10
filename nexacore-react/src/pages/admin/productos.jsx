@@ -8,10 +8,14 @@ import { guardarProducto, cambiarEstadoProducto, eliminarFoto, categoriaDe, foto
 import { requerido, enteroPositivo, decimalPositivo, soloErrores } from '../../lib/validators.js'
 import { useAdmin } from './comunes.jsx'
 
+const FORMATOS_FOTO = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+
 // Lee una imagen del equipo y la reduce (máx. 800 px) para no llenar el almacenamiento del navegador
 function leerImagen(archivo) {
   return new Promise((resolver, rechazar) => {
-    if (!archivo.type.startsWith('image/')) return rechazar(new Error(`«${archivo.name}» no es una imagen.`))
+    if (!FORMATOS_FOTO.includes(archivo.type) && !/\.(jpe?g|png|webp|gif)$/i.test(archivo.name)) {
+      return rechazar(new Error(`«${archivo.name}» no es un formato permitido. Usa JPG, PNG, WEBP o GIF.`))
+    }
     if (archivo.size > 5 * 1024 * 1024) return rechazar(new Error(`«${archivo.name}» supera los 5 MB.`))
     const lector = new FileReader()
     lector.onerror = () => rechazar(new Error('No se pudo leer el archivo.'))
@@ -165,8 +169,8 @@ function FormularioProducto({ s, id, onClose, avisar }) {
         <Entrada label="Stock máximo" required type="number" min="1" value={f.stock_max} onChange={(e) => cambiar('stock_max', e.target.value)} error={errores.stock_max} />
         <Entrada label="Precio de compra" required type="number" min="0" value={f.precio_compra} onChange={(e) => cambiar('precio_compra', e.target.value)} error={errores.precio_compra} />
         <Entrada label="Precio de venta" required type="number" min="0" value={f.precio_venta} onChange={(e) => cambiar('precio_venta', e.target.value)} error={errores.precio_venta} />
-        <Campo wide label="Fotografías (galería)" required error={errores.fotos} ayuda="Puedes subir varias imágenes (JPG o PNG, máx. 5 MB cada una). La galería solo agrega y elimina fotos.">
-          <label className="subir-fotos"><Icon name="upload" size={20} /> Subir fotografías<input type="file" accept="image/*" multiple onChange={subir} /></label>
+        <Campo wide label="Fotografías (galería)" required error={errores.fotos} ayuda="Puedes subir varias imágenes (JPG, PNG, WEBP o GIF, máx. 5 MB cada una). La galería solo agrega y elimina fotos.">
+          <label className="subir-fotos"><Icon name="upload" size={20} /> Subir fotografías<input type="file" accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif" multiple onChange={subir} /></label>
         </Campo>
       </div>
       {(existentes.length > 0 || nuevas.length > 0) && (

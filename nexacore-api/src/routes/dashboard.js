@@ -138,7 +138,7 @@ router.get('/', requireCan(['Dashboard', 'Consultar']), wrap(async (req, res) =>
               COALESCE(SUM(d.cantidad * d.precio_unitario), 0)::numeric AS v
        FROM compra c
        JOIN compra_producto d ON d.id_compra = c.id_compra
-       WHERE c.estado IN ('Registrada', 'Recibida') AND c.fecha_compra >= $1
+       WHERE c.estado = 'Recibida' AND c.fecha_compra >= $1
        GROUP BY m`,
       [desde]
     )

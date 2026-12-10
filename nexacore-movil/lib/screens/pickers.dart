@@ -422,8 +422,20 @@ class FotoProductoField extends StatelessWidget {
         }
         return;
       }
-      final nombre = xfile.name.contains('.') ? xfile.name : '${xfile.name}.jpg';
-      onChanged(ArchivoLocal(nombre, bytes));
+      final formato = formatoImagen(bytes);
+      if (formato == null) {
+        if (context.mounted) {
+          snack(context,
+              'Formato de imagen no permitido. Usa una foto JPG, PNG, WEBP o GIF.',
+              error: true);
+        }
+        return;
+      }
+      // El nombre lleva la extensión del formato real de la imagen.
+      final base = xfile.name.contains('.')
+          ? xfile.name.substring(0, xfile.name.lastIndexOf('.'))
+          : xfile.name;
+      onChanged(ArchivoLocal('$base.${formato.$2}', bytes));
     } catch (_) {
       if (context.mounted) {
         snack(context,

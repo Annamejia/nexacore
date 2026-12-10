@@ -726,11 +726,15 @@ Future<void> cambiarEstadoVentaFlow(BuildContext context, Venta v) async {
     final motivo = await motivoDialog(context, 'Cancelar venta #${v.id}');
     if (motivo == null || !context.mounted) return;
     final ok = await confirmDialog(context, '¿Cancelar la venta?',
-        'La venta no se elimina: pasa a "Cancelada" y se restablece el stock de los productos.',
+        v.stockDescontado
+            ? 'La venta no se elimina: pasa a "Cancelada" y se restablece el stock de los productos.'
+            : 'La venta no se elimina: pasa a "Cancelada". Aún no había descontado stock, así que las existencias no cambian.',
         ok: 'Cancelar venta', danger: true);
     if (!ok || !context.mounted) return;
     await guardar(context, () => store.anularVenta(v, motivo),
-        exito: 'Venta #${v.id} cancelada y stock restablecido.');
+        exito: v.stockDescontado
+            ? 'Venta #${v.id} cancelada y stock restablecido.'
+            : 'Venta #${v.id} cancelada.');
     return;
   }
   final ok = await confirmDialog(
@@ -753,13 +757,13 @@ class VentaDetalleScreen extends StatelessWidget {
       context,
       'Aprobar pedido web',
       v.tieneComprobante
-          ? 'Verificaste el pago: el pedido pasará a "Aprobada" para alistarlo. El stock ya quedó reservado cuando el cliente hizo el pedido.'
-          : 'El pedido aún no tiene comprobante de pago. ¿Aprobarlo de todos modos?',
+          ? 'Verificaste el pago: el pedido pasará a "Aprobada" para alistarlo y en ese momento se descontarán del stock ${v.detalle.fold<int>(0, (n, l) => n + l.cantidad)} unidad(es).'
+          : 'El pedido aún no tiene comprobante de pago. Si lo apruebas, se descontarán del stock ${v.detalle.fold<int>(0, (n, l) => n + l.cantidad)} unidad(es). ¿Aprobarlo de todos modos?',
       ok: 'Aprobar',
     );
     if (!ok || !context.mounted) return;
     await guardar(context, () => store.aprobarVentaWeb(v),
-        exito: 'Pedido web #${v.id} aprobado.');
+        exito: 'Pedido web #${v.id} aprobado y stock actualizado.');
   }
 
   Future<void> _rechazarWeb(BuildContext context) async {
@@ -768,7 +772,7 @@ class VentaDetalleScreen extends StatelessWidget {
     final ok = await confirmDialog(
       context,
       '¿Rechazar la venta?',
-      'El pedido quedará Cancelado con el motivo del rechazo (el cliente lo verá en la tienda virtual) y se devolverá el stock.',
+      'El pedido quedará Cancelado con el motivo del rechazo (el cliente lo verá en la tienda virtual). Como aún no estaba aprobado, el stock no cambia.',
       ok: 'Rechazar',
       danger: true,
     );
