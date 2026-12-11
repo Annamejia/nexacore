@@ -3,7 +3,103 @@ import '../core/models.dart';
 import '../core/store.dart';
 import '../core/theme.dart';
 import 'forms.dart';
+import 'inventario.dart';
 import 'pickers.dart';
+
+/// Estados de una compra (iguales en la web): Pendiente → En tránsito → Recibida, o Anulada.
+/// El stock sube cuando la compra queda Recibida; anular una Recibida lo resta.
+bool puedeCambiarEstado(Compra c) => !c.esBorrador && c.estado != 'Anulada';
+
+Future<void> cambiarEstadoCompraFlow(BuildContext context, Compra c) async {
+  final opciones = <(String, IconData, Color, String)>[
+    if (c.estado == 'Pendiente')
+      (
+        'En tránsito',
+        Icons.local_shipping_outlined,
+        NX.blue,
+        'El proveedor ya despachó la mercancía. Aún no suma al stock.'
+      ),
+    if (c.recepcionable)
+      (
+        'Recibida',
+        Icons.inventory_2_outlined,
+        NX.ok,
+        'Aceptar la mercancía: cuentas lo que llegó y se suma al stock.'
+      ),
+    if (c.anulable)
+      (
+        'Anulada',
+        Icons.block,
+        NX.danger,
+        c.estado == 'Recibida'
+            ? 'Anula la compra y resta del stock lo que ingresó.'
+            : 'Anula la compra. No había movido el stock.'
+      ),
+  ];
+  if (opciones.isEmpty) {
+    snack(context, 'Esta compra ya no tiene cambios de estado posibles.');
+    return;
+  }
+  final nuevo = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Cambiar estado · compra ${numeroCompra(c)}',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(height: 6),
+              Row(children: [
+                const Text('Estado actual: ',
+                    style: TextStyle(color: NX.muted)),
+                EstadoChip(c.estado),
+              ]),
+              const SizedBox(height: 4),
+              const Text('Flujo: Pendiente → En tránsito → Recibida',
+                  style: TextStyle(color: NX.muted, fontSize: 12)),
+              const SizedBox(height: 10),
+              for (final o in opciones)
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    leading: Icon(o.$2, color: o.$3),
+                    title: Text(
+                        o.$1 == 'Recibida'
+                            ? 'Recibir mercancía'
+                            : o.$1 == 'Anulada'
+                                ? 'Anular compra'
+                                : 'Marcar en tránsito',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(o.$4),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.pop(ctx, o.$1),
+                  ),
+                ),
+            ]),
+      ),
+    ),
+  );
+  if (nuevo == null || !context.mounted) return;
+  switch (nuevo) {
+    case 'En tránsito':
+      final ok = await confirmDialog(context, 'Marcar en tránsito',
+          '¿La compra ${numeroCompra(c)} ya fue despachada por el proveedor?',
+          ok: 'Marcar en tránsito');
+      if (!ok || !context.mounted) return;
+      await guardar(context, () => store.marcarEnTransito(c),
+          exito: 'La compra ${numeroCompra(c)} quedó En tránsito.');
+    case 'Recibida':
+      await Navigator.push(context,
+          MaterialPageRoute(builder: (_) => RecepcionDetalleScreen(c)));
+    case 'Anulada':
+      await anularCompraFlow(context, c);
+  }
+}
 
 /// Anulación de compra: motivo obligatorio + confirmación (HU_M24).
 Future<void> anularCompraFlow(BuildContext context, Compra c) async {
@@ -25,11 +121,14 @@ Future<void> anularCompraFlow(BuildContext context, Compra c) async {
   }
   final motivo = await motivoDialog(context, 'Anular compra #${c.id}');
   if (motivo == null || !context.mounted) return;
-  final ok = await confirmDialog(context, '¿Anular la compra?',
+  final ok = await confirmDialog(
+      context,
+      '¿Anular la compra?',
       c.estado == 'Recibida'
           ? 'La compra queda como "Anulada" con su detalle y el motivo, y se restan del stock las unidades que ingresó. Si esas unidades ya se vendieron, no se podrá anular.'
           : 'La compra no se elimina: queda como "Anulada" con su detalle y el motivo. Aún no había ingresado mercancía, así que el stock no cambia.',
-      ok: 'Anular compra', danger: true);
+      ok: 'Anular compra',
+      danger: true);
   if (!ok || !context.mounted) return;
   await guardar(context, () => store.anularCompra(c, motivo),
       exito: 'Compra #${c.id} anulada.');
@@ -327,9 +426,19 @@ class _ComprasScreenState extends State<ComprasScreen> {
                                     builder: (_) =>
                                         CompraFormScreen(compra: c))),
                           ),
+                        if (puedeCambiarEstado(c))
+                          IconButton(
+                            tooltip: 'Cambiar estado',
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.sync_alt, color: NX.blue),
+                            onPressed: () =>
+                                cambiarEstadoCompraFlow(context, c),
+                          ),
                         if (c.anulable)
                           IconButton(
-                            tooltip: 'Anular compra',
+                            tooltip: c.esBorrador
+                                ? 'Descartar borrador'
+                                : 'Anular compra',
                             visualDensity: VisualDensity.compact,
                             icon: const Icon(Icons.block, color: NX.danger),
                             onPressed: () => anularCompraFlow(context, c),
@@ -497,28 +606,11 @@ class CompraDetalleScreen extends StatelessWidget {
                         MaterialPageRoute(
                             builder: (_) => CompraFormScreen(compra: c))),
                   ),
-                if (c.estado == 'Pendiente' || c.anulable)
-                  PopupMenuButton<String>(
-                    onSelected: (v) {
-                      if (v == 'transito') {
-                        guardar(context, () => store.marcarEnTransito(c),
-                            exito: 'La compra quedó En tránsito.');
-                      } else {
-                        anularCompraFlow(context, c);
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      if (c.estado == 'Pendiente')
-                        const PopupMenuItem(
-                            value: 'transito',
-                            child: Text('Marcar en tránsito')),
-                      if (c.anulable)
-                        PopupMenuItem(
-                            value: 'anular',
-                            child: Text(c.esBorrador
-                                ? 'Descartar borrador'
-                                : 'Anular compra')),
-                    ],
+                if (c.esBorrador)
+                  IconButton(
+                    tooltip: 'Descartar borrador',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => anularCompraFlow(context, c),
                   ),
               ],
             ),
@@ -631,6 +723,13 @@ class CompraDetalleScreen extends StatelessWidget {
                           label: 'Formalizar',
                           icon: Icons.check,
                           onPressed: () => _formalizar(context)),
+                    ],
+                    if (puedeCambiarEstado(c)) ...[
+                      const SizedBox(height: 10),
+                      GradientButton(
+                          label: 'Cambiar estado',
+                          icon: Icons.sync_alt,
+                          onPressed: () => cambiarEstadoCompraFlow(context, c)),
                     ],
                   ]),
                 ),
