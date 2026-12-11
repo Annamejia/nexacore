@@ -249,6 +249,14 @@ class _LoginScreenState extends State<LoginScreen> {
             bottom: -130,
             left: -110,
             child: _GlowOrb(color: NX.cyan.withAlpha(50), size: 300)),
+        Positioned.fill(
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xDB080D28),
+              borderRadius: BorderRadius.circular(30),
+            ),
+          ),
+        ),
         SafeArea(
             child: LayoutBuilder(
                 builder: (context, constraints) => SingleChildScrollView(
@@ -260,25 +268,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 400),
                           child: Container(
-                            padding: const EdgeInsets.all(1.3),
-                            decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                    colors: [NX.cyan, NX.blue, NX.purple],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight),
-                                borderRadius: BorderRadius.circular(30),
-                                boxShadow: [
-                                  BoxShadow(
-                                      color: NX.blue.withAlpha(55),
-                                      blurRadius: 34,
-                                      spreadRadius: 2)
-                                ]),
+                            padding: EdgeInsets.zero,
                             child: Container(
                               padding:
                                   const EdgeInsets.fromLTRB(24, 20, 24, 20),
-                              decoration: BoxDecoration(
-                                  color: const Color(0xDB080D28),
-                                  borderRadius: BorderRadius.circular(29)),
                               child: Form(
                                   key: _form,
                                   child: Column(
@@ -307,7 +300,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         Image.asset('assets/logo.png',
                                             width: 72, height: 72),
                                         const SizedBox(height: 10),
-                                        const Text('Hola de nuevo',
+                                        const Text('NexaCore',
                                             textAlign: TextAlign.center,
                                             style: TextStyle(
                                                 color: Colors.white,
@@ -445,6 +438,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         )),
                       ),
                     ))),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(painter: _AuthFramePainter()),
+          ),
+        ),
       ]),
     );
   }
@@ -478,6 +476,14 @@ class _LoginScreenState extends State<LoginScreen> {
             bottom: -130,
             left: -100,
             child: _GlowOrb(color: NX.cyan.withAlpha(32), size: 300)),
+        Positioned.fill(
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xF7FFFFFF),
+              borderRadius: BorderRadius.circular(30),
+            ),
+          ),
+        ),
         SafeArea(
           child: LayoutBuilder(
               builder: (context, constraints) => SingleChildScrollView(
@@ -489,25 +495,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 400),
                         child: Container(
-                          padding: const EdgeInsets.all(1.4),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                                colors: [NX.cyan, NX.blue, NX.purple],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight),
-                            borderRadius: BorderRadius.circular(30),
-                            boxShadow: [
-                              BoxShadow(
-                                  color: NX.blue.withAlpha(38),
-                                  blurRadius: 35,
-                                  spreadRadius: 1)
-                            ],
-                          ),
+                          padding: EdgeInsets.zero,
                           child: Container(
                             padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-                            decoration: BoxDecoration(
-                                color: const Color(0xF7FFFFFF),
-                                borderRadius: BorderRadius.circular(29)),
                             child: Form(
                                 key: _form,
                                 child: Column(
@@ -526,7 +516,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       Image.asset('assets/logo.png',
                                           width: 72, height: 72),
                                       const SizedBox(height: 10),
-                                      const Text('Hola de nuevo',
+                                      const Text('NexaCore',
                                           textAlign: TextAlign.center,
                                           style: TextStyle(
                                               color: NX.navy,
@@ -669,6 +659,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   )),
         ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(painter: _AuthFramePainter()),
+          ),
+        ),
       ]),
     );
   }
@@ -809,6 +804,25 @@ class _AuthBackdropPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _AuthBackdropPainter oldDelegate) =>
       oldDelegate.dark != dark;
+}
+
+class _AuthFramePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    const width = 2.4;
+    final rect = Rect.fromLTWH(
+        width / 2, width / 2, size.width - width, size.height - width);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..shader = NX.authGradient.createShader(rect);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, const Radius.circular(30)), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AuthFramePainter oldDelegate) => false;
 }
 
 class _GlowOrb extends StatelessWidget {

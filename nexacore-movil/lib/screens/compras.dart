@@ -291,7 +291,8 @@ class _ComprasScreenState extends State<ComprasScreen> {
                                             fontWeight: FontWeight.w700,
                                             fontSize: 14)),
                                     const SizedBox(height: 2),
-                                    Text('Orden ${numeroCompra(c)} · ${fdate(c.fecha)}',
+                                    Text(
+                                        'Orden ${numeroCompra(c)} · ${fdate(c.fecha)}',
                                         style: const TextStyle(
                                             color: NX.muted, fontSize: 12)),
                                     const SizedBox(height: 2),
@@ -455,8 +456,8 @@ class CompraDetalleScreen extends StatelessWidget {
         venta: false,
         ivaDefault: .19,
         onSave: (p, cant, precio, iva) {
-          guardar(context,
-              () => store.agregarLineaCompra(c, p, cant, precio, iva));
+          guardar(
+              context, () => store.agregarLineaCompra(c, p, cant, precio, iva));
           return null;
         },
       );
@@ -474,8 +475,8 @@ class CompraDetalleScreen extends StatelessWidget {
     final nueva = await conCarga(context, () => store.formalizarCompra(c));
     if (nueva == null || !context.mounted) return;
     snack(context, 'Compra #${nueva.id} formalizada: quedó Pendiente.');
-    Navigator.pushReplacement(context,
-        MaterialPageRoute(builder: (_) => CompraDetalleScreen(nueva)));
+    Navigator.pushReplacement(
+        context, MaterialPageRoute(builder: (_) => CompraDetalleScreen(nueva)));
   }
 
   @override
@@ -484,154 +485,158 @@ class CompraDetalleScreen extends StatelessWidget {
         builder: (context, _) {
           final c = this.c;
           return Scaffold(
-          appBar: AppBar(
-            title: Text('Detalle compra ${numeroCompra(c)}'),
-            actions: [
-              if (c.editable)
-                IconButton(
-                  tooltip: 'Editar encabezado',
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => CompraFormScreen(compra: c))),
-                ),
-              if (c.estado == 'Pendiente' || c.anulable)
-                PopupMenuButton<String>(
-                  onSelected: (v) {
-                    if (v == 'transito') {
-                      guardar(context, () => store.marcarEnTransito(c),
-                          exito: 'La compra quedó En tránsito.');
-                    } else {
-                      anularCompraFlow(context, c);
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    if (c.estado == 'Pendiente')
-                      const PopupMenuItem(
-                          value: 'transito', child: Text('Marcar en tránsito')),
-                    if (c.anulable)
-                      PopupMenuItem(
-                          value: 'anular',
-                          child: Text(c.esBorrador
-                              ? 'Descartar borrador'
-                              : 'Anular compra')),
-                  ],
-                ),
-            ],
-          ),
-          body: Column(children: [
-            Expanded(
-              child: ListView(padding: const EdgeInsets.all(16), children: [
-                NxCard(
-                  child: Column(children: [
-                    Row(children: [
-                      Expanded(
-                          child: Text(c.proveedor.nombre,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w800, fontSize: 15))),
-                      EstadoChip(c.estado),
-                    ]),
-                    const SizedBox(height: 6),
-                    KeyValue('Fecha de compra', fdate(c.fecha)),
-                    if (c.esBorrador)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 4),
-                        child: Text(
-                            'Borrador: aún no se ha guardado. Agrega los productos y formalízala.',
-                            style: TextStyle(color: NX.muted, fontSize: 12)),
-                      ),
-                    if (c.fechaRecepcion != null)
-                      KeyValue('Recibida el', fdate(c.fechaRecepcion!)),
-                    if (c.motivoAnulacion != null)
-                      KeyValue('Motivo anulación', c.motivoAnulacion!),
-                    if (c.novedad != null) KeyValue('Novedad', c.novedad!),
-                  ]),
-                ),
-                if (c.historial.isNotEmpty) ...[
-                  const SectionTitle('Historial de estados'),
-                  HistorialCard(c.historial),
-                ],
-                SectionTitle('Productos de la compra',
-                    trailing: c.editable
-                        ? TextButton.icon(
-                            onPressed: () => _agregar(context),
-                            icon: const Icon(Icons.add),
-                            label: const Text('Agregar'))
-                        : null),
-                if (c.detalle.isEmpty)
-                  const NxCard(
-                      child: Text(
-                          'Aún no hay productos. Usa "Agregar" para registrar el primero.',
-                          style: TextStyle(color: NX.muted)))
-                else
-                  ...c.detalle.map((l) => NxCard(
-                        child: Row(children: [
-                          Expanded(
-                            child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(l.producto.nombre,
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 13.5)),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                      '${l.cantidad} × ${money(l.precioUnitario)} · IVA ${ivaLabel(l.ivaPct)}',
-                                      style: const TextStyle(
-                                          color: NX.muted, fontSize: 12)),
-                                  Text('Subtotal: ${money(l.subtotal)}',
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 12.5)),
-                                ]),
-                          ),
-                          if (c.editable)
-                            IconButton(
-                                icon: const Icon(Icons.delete_outline,
-                                    color: NX.danger),
-                                onPressed: () => guardar(context,
-                                    () => store.quitarLineaCompra(c, l))),
-                        ]),
-                      )),
-              ]),
+            appBar: AppBar(
+              title: Text('Detalle compra ${numeroCompra(c)}'),
+              actions: [
+                if (c.editable)
+                  IconButton(
+                    tooltip: 'Editar encabezado',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => CompraFormScreen(compra: c))),
+                  ),
+                if (c.estado == 'Pendiente' || c.anulable)
+                  PopupMenuButton<String>(
+                    onSelected: (v) {
+                      if (v == 'transito') {
+                        guardar(context, () => store.marcarEnTransito(c),
+                            exito: 'La compra quedó En tránsito.');
+                      } else {
+                        anularCompraFlow(context, c);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      if (c.estado == 'Pendiente')
+                        const PopupMenuItem(
+                            value: 'transito',
+                            child: Text('Marcar en tránsito')),
+                      if (c.anulable)
+                        PopupMenuItem(
+                            value: 'anular',
+                            child: Text(c.esBorrador
+                                ? 'Descartar borrador'
+                                : 'Anular compra')),
+                    ],
+                  ),
+              ],
             ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              decoration: BoxDecoration(color: NX.surface, boxShadow: [
-                BoxShadow(
-                    color: Colors.black.withAlpha(15),
-                    blurRadius: 12,
-                    offset: const Offset(0, -4))
-              ]),
-              child: SafeArea(
-                top: false,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  KeyValue('Subtotal', money(sumSubtotal(c.detalle))),
-                  KeyValue('IVA', money(sumIva(c.detalle))),
-                  Row(children: [
-                    const Expanded(
-                        child: Text('Total',
-                            style: TextStyle(
-                                fontWeight: FontWeight.w800, fontSize: 16))),
-                    Text(money(c.total),
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 18,
-                            color: NX.blue)),
-                  ]),
-                  if (c.estado == 'Borrador') ...[
-                    const SizedBox(height: 10),
-                    GradientButton(
-                        label: 'Formalizar',
-                        icon: Icons.check,
-                        onPressed: () => _formalizar(context)),
+            body: Column(children: [
+              Expanded(
+                child: ListView(padding: const EdgeInsets.all(16), children: [
+                  NxCard(
+                    child: Column(children: [
+                      Row(children: [
+                        Expanded(
+                            child: Text(c.proveedor.nombre,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15))),
+                        EstadoChip(c.estado),
+                      ]),
+                      const SizedBox(height: 6),
+                      KeyValue('Fecha de compra', fdate(c.fecha)),
+                      if (c.esBorrador)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 4),
+                          child: Text(
+                              'Borrador: aún no se ha guardado. Agrega los productos y formalízala.',
+                              style: TextStyle(color: NX.muted, fontSize: 12)),
+                        ),
+                      if (c.fechaRecepcion != null)
+                        KeyValue('Recibida el', fdate(c.fechaRecepcion!)),
+                      if (c.motivoAnulacion != null)
+                        KeyValue('Motivo anulación', c.motivoAnulacion!),
+                      if (c.novedad != null) KeyValue('Novedad', c.novedad!),
+                    ]),
+                  ),
+                  if (c.historial.isNotEmpty) ...[
+                    const SectionTitle('Historial de estados'),
+                    HistorialCard(c.historial),
                   ],
+                  SectionTitle('Productos de la compra',
+                      trailing: c.editable
+                          ? TextButton.icon(
+                              onPressed: () => _agregar(context),
+                              icon: const Icon(Icons.add),
+                              label: const Text('Agregar'))
+                          : null),
+                  if (c.detalle.isEmpty)
+                    const NxCard(
+                        child: Text(
+                            'Aún no hay productos. Usa "Agregar" para registrar el primero.',
+                            style: TextStyle(color: NX.muted)))
+                  else
+                    ...c.detalle.map((l) => NxCard(
+                          child: Row(children: [
+                            Expanded(
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(l.producto.nombre,
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 13.5)),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                        '${l.cantidad} × ${money(l.precioUnitario)} · IVA ${ivaLabel(l.ivaPct)}',
+                                        style: const TextStyle(
+                                            color: NX.muted, fontSize: 12)),
+                                    Text('Subtotal: ${money(l.subtotal)}',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12.5)),
+                                  ]),
+                            ),
+                            if (c.editable)
+                              IconButton(
+                                  icon: const Icon(Icons.delete_outline,
+                                      color: NX.danger),
+                                  onPressed: () => guardar(context,
+                                      () => store.quitarLineaCompra(c, l))),
+                          ]),
+                        )),
                 ]),
               ),
-            ),
-          ]),
-        );
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withAlpha(15),
+                          blurRadius: 12,
+                          offset: const Offset(0, -4))
+                    ]),
+                child: SafeArea(
+                  top: false,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    KeyValue('Subtotal', money(sumSubtotal(c.detalle))),
+                    KeyValue('IVA', money(sumIva(c.detalle))),
+                    Row(children: [
+                      const Expanded(
+                          child: Text('Total',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w800, fontSize: 16))),
+                      Text(money(c.total),
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 18,
+                              color: NX.blue)),
+                    ]),
+                    if (c.estado == 'Borrador') ...[
+                      const SizedBox(height: 10),
+                      GradientButton(
+                          label: 'Formalizar',
+                          icon: Icons.check,
+                          onPressed: () => _formalizar(context)),
+                    ],
+                  ]),
+                ),
+              ),
+            ]),
+          );
         },
       );
 }

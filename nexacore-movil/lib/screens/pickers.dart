@@ -334,6 +334,8 @@ class _GenericPickerState<T> extends State<_GenericPicker<T>> {
   String q = '';
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final list = widget.items
         .where((e) =>
             q.isEmpty ||
@@ -346,16 +348,18 @@ class _GenericPickerState<T> extends State<_GenericPicker<T>> {
       minChildSize: .4,
       maxChildSize: .92,
       builder: (_, sc) => Container(
-        decoration: const BoxDecoration(
-            color: NX.bg,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        decoration: BoxDecoration(
+            color: isDark ? theme.colorScheme.surface : NX.bg,
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(24))),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
         child: Column(children: [
           Container(
               width: 44,
               height: 4,
               decoration: BoxDecoration(
-                  color: NX.border, borderRadius: BorderRadius.circular(4))),
+                  color: theme.dividerColor,
+                  borderRadius: BorderRadius.circular(4))),
           const SizedBox(height: 10),
           Align(
               alignment: Alignment.centerLeft,

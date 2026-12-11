@@ -606,7 +606,7 @@ class KeyValue extends StatelessWidget {
               child: Text(v,
                   style: TextStyle(
                       fontSize: 13,
-                      color: NX.text,
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontWeight: bold ? FontWeight.w800 : FontWeight.w600))),
         ]),
       );
@@ -699,10 +699,12 @@ class SearchBarNx extends StatelessWidget {
   Widget build(BuildContext context) => TextField(
         controller: controller,
         onChanged: onChanged,
-        style: const TextStyle(color: NX.text),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
         decoration: InputDecoration(
           hintText: hint,
-          fillColor: NX.surface,
+          fillColor: Theme.of(context).brightness == Brightness.dark
+              ? Theme.of(context).colorScheme.surface
+              : NX.surface,
           hintStyle: const TextStyle(color: NX.muted),
           prefixIcon: const Icon(Icons.search, color: NX.muted),
           suffixIcon: onScan == null
